@@ -67,7 +67,7 @@ class StudentProfile(models.Model):
         null=True,
         blank=True,
         related_name='mentored_students',
-        limit_choices_to={'role': 'MENTOR'},
+        limit_choices_to={'role__in': ['MENTOR', 'CLASS_TEACHER']},
         help_text='Assigned Mentor for Stage 1 leave approval.',
     )
     class_teacher = models.ForeignKey(
@@ -90,7 +90,7 @@ class StudentProfile(models.Model):
 
     def clean(self):
         super().clean()
-        if self.mentor and getattr(self.mentor, 'role', None) != 'MENTOR':
-            raise ValidationError({'mentor': 'Assigned mentor must have the MENTOR role.'})
+        if self.mentor and getattr(self.mentor, 'role', None) not in ['MENTOR', 'CLASS_TEACHER']:
+            raise ValidationError({'mentor': 'Assigned mentor must have the MENTOR or CLASS_TEACHER role.'})
         if self.class_teacher and getattr(self.class_teacher, 'role', None) != 'CLASS_TEACHER':
             raise ValidationError({'class_teacher': 'Assigned class teacher must have the CLASS_TEACHER role.'})

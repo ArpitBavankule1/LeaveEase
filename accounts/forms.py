@@ -84,9 +84,20 @@ class StudentRegistrationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Restrict mentor/class_teacher dropdowns
-        self.fields['mentor'].queryset = User.objects.filter(role=User.Role.MENTOR, is_active=True)
-        self.fields['class_teacher'].queryset = User.objects.filter(role=User.Role.CLASS_TEACHER, is_active=True)
+        # Department dropdown formatting
+        self.fields['department'].queryset = Department.objects.all().order_by('name')
+        self.fields['department'].label_from_instance = lambda d: f"{d.name} ({d.code})"
+
+        # Restrict mentor/class_teacher dropdowns with clean faculty names
+        self.fields['mentor'].queryset = User.objects.filter(
+            role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER], is_active=True
+        ).order_by('first_name', 'last_name')
+        self.fields['mentor'].label_from_instance = lambda u: u.get_full_name() or u.username
+
+        self.fields['class_teacher'].queryset = User.objects.filter(
+            role=User.Role.CLASS_TEACHER, is_active=True
+        ).order_by('first_name', 'last_name')
+        self.fields['class_teacher'].label_from_instance = lambda u: u.get_full_name() or u.username
 
     def clean(self):
         cleaned = super().clean()
