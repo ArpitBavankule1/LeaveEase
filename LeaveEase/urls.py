@@ -6,11 +6,12 @@ Routes top-level URLs to each modular application.
 
 from django.contrib import admin
 from django.urls import include, path
+from accounts import views as account_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
 
-    # Modular Applications
+    # 7 Modular Applications
     path('accounts/', include('accounts.urls')),
     path('students/', include('students.urls')),
     path('staff/', include('staff.urls')),
@@ -19,7 +20,6 @@ urlpatterns = [
     path('calendar/', include('calendar_management.urls')),
     path('reports/', include('reports.urls')),
 
-    # Workflow & Core routes
-    path('leaves/', include('leaves.urls')),
-    path('', include('core.urls')),
+    # Root landing redirect
+    path('', account_views.login_view, name='home'),
 ]

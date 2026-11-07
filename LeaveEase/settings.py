@@ -46,7 +46,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # LeaveEase Core & Modular Apps
+    # LeaveEase Modular Applications (7 Apps)
     'accounts.apps.AccountsConfig',
     'students.apps.StudentsConfig',
     'staff.apps.StaffConfig',
@@ -54,8 +54,6 @@ INSTALLED_APPS = [
     'attendance.apps.AttendanceConfig',
     'calendar_management.apps.CalendarManagementConfig',
     'reports.apps.ReportsConfig',
-    'leaves.apps.LeavesConfig',
-    'core.apps.CoreConfig',
 ]
 
 MIDDLEWARE = [

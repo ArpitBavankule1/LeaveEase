@@ -89,20 +89,21 @@ def register_staff(request):
 @login_required
 def dashboard(request):
     """
-    Redirect users to their role-specific dashboard.
+    Redirect users to their profile / dashboard entrypoint.
     """
     user = request.user
+    context = {'user': user}
 
     if user.is_student:
-        return redirect('leaves:my_applications')
+        return render(request, 'accounts/dashboard_student.html', context)
     elif user.is_mentor:
-        return redirect('leaves:mentor_dashboard')
+        return render(request, 'accounts/dashboard_mentor.html', context)
     elif user.is_class_teacher:
-        return redirect('leaves:class_teacher_dashboard')
+        return render(request, 'accounts/dashboard_class_teacher.html', context)
     elif user.is_hod:
-        return redirect('leaves:hod_dashboard')
+        return render(request, 'accounts/dashboard_hod.html', context)
 
-    return redirect('accounts:profile')
+    return render(request, 'accounts/profile.html', context)
 
 
 # ---------------------------------------------------------------------------

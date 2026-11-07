@@ -17,7 +17,9 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 
-from .models import Department, StudentProfile, StaffProfile, User
+from accounts.models import Department, User
+from students.models import StudentProfile
+from staff.models import StaffProfile
 
 
 # ---------------------------------------------------------------------------
