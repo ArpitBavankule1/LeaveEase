@@ -1,9 +1,23 @@
+import datetime
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from accounts.models import Department, User
+from attendance.models import AttendanceRecord
+from leave_management.forms import LeaveApplicationForm
+from leave_management.models import LeaveApplication, LeaveDocument, Approval
 from students.models import StudentProfile
 
 
+TEST_DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': ':memory:',
+    }
+}
+
+
+@override_settings(DATABASES=TEST_DATABASES)
 class StudentProfileModelTest(TestCase):
     def setUp(self):
         self.dept = Department.objects.create(name='Computer Science and Engineering', code='CSE')
@@ -65,4 +79,271 @@ class StudentProfileModelTest(TestCase):
         )
         with self.assertRaises(ValidationError):
             profile.full_clean()
+
+
+@override_settings(DATABASES=TEST_DATABASES)
+class StudentDashboardAndLeaveApplicationTests(TestCase):
+    """
+    Exhaustive tests for the LeaveEase Student Dashboard:
+    1. Overview, Applications list, Apply, Track, and Profile sections.
+    2. Leave application submission & validation.
+    3. Multi-file proof document uploads (up to 5 files, size & signature checks).
+    4. Object-level access prevention (student A cannot view student B's leaves).
+    """
+
+    def setUp(self):
+        self.dept = Department.objects.create(name='Master of Computer Applications', code='MCA')
+        self.mentor = User.objects.create_user(
+            username='mentor_test',
+            password='Password@123',
+            role=User.Role.MENTOR,
+            first_name='Prof. Mentor',
+            last_name='User',
+        )
+        self.teacher = User.objects.create_user(
+            username='teacher_test',
+            password='Password@123',
+            role=User.Role.CLASS_TEACHER,
+            first_name='Prof. Teacher',
+            last_name='User',
+        )
+        self.student_user = User.objects.create_user(
+            username='student_alice',
+            password='Password@123',
+            role=User.Role.STUDENT,
+            first_name='Alice',
+            last_name='Student',
+        )
+        self.profile = StudentProfile.objects.create(
+            user=self.student_user,
+            department=self.dept,
+            batch='2026-2028',
+            section='A',
+            roll_number='263101',
+            whatsapp_number='+919876543210',
+            mentor=self.mentor,
+            class_teacher=self.teacher,
+        )
+        self.attendance = AttendanceRecord.objects.create(
+            student=self.profile,
+            total_classes=100,
+            attended_classes=88,
+        )
+
+        # Other student for security isolation tests
+        self.other_user = User.objects.create_user(
+            username='student_bob',
+            password='Password@123',
+            role=User.Role.STUDENT,
+            first_name='Bob',
+            last_name='Other',
+        )
+        self.other_profile = StudentProfile.objects.create(
+            user=self.other_user,
+            department=self.dept,
+            batch='2026-2028',
+            section='B',
+            roll_number='263201',
+            whatsapp_number='+919876543211',
+            mentor=self.mentor,
+            class_teacher=self.teacher,
+        )
+
+    # --- Dashboard Sections Rendering ---
+
+    def test_overview_section_renders(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'students/dashboard_overview.html')
+        self.assertContains(response, '263101')
+        self.assertContains(response, '88.0%')
+
+    def test_apply_leave_page_renders_with_academic_info(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/apply/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'students/apply_leave.html')
+        self.assertContains(response, '263101')
+        self.assertContains(response, '2026-2028')
+        self.assertContains(response, 'Prof. Mentor User')
+
+    def test_my_applications_section_renders(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/applications/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'students/applications_list.html')
+
+    def test_pending_applications_section_renders(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/applications/pending/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Pending Applications')
+
+    def test_approved_applications_section_renders(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/applications/approved/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Approved Applications')
+
+    def test_rejected_applications_section_renders(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/applications/rejected/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Rejected Applications')
+
+    def test_profile_section_renders_and_updates(self):
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get('/students/profile/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '263101')
+
+        # Update WhatsApp number
+        update_response = self.client.post('/students/profile/', {
+            'whatsapp_number': '+919123456789',
+        }, follow=True)
+        self.assertEqual(update_response.status_code, 200)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.whatsapp_number, '+919123456789')
+
+    # --- Leave Submission Functional Tests ---
+
+    def test_successful_leave_submission_without_proof(self):
+        """Student submits a full-day leave application without proof documents."""
+        self.client.login(username='student_alice', password='Password@123')
+        today = datetime.date.today()
+        from_date = today + datetime.timedelta(days=2)
+        to_date = today + datetime.timedelta(days=4)
+
+        post_data = {
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'half_day_session': LeaveApplication.HalfDaySession.NOT_APPLICABLE,
+            'from_date': from_date.strftime('%Y-%m-%d'),
+            'to_date': to_date.strftime('%Y-%m-%d'),
+            'reason': 'Attending sibling wedding ceremony in hometown.',
+        }
+        response = self.client.post('/students/apply/', post_data, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'students/track_application.html')
+
+        leave = LeaveApplication.objects.get(student=self.profile)
+        self.assertEqual(leave.status, LeaveApplication.Status.PENDING_MENTOR)
+        self.assertEqual(leave.total_days, 3)
+        self.assertEqual(leave.documents.count(), 0)
+
+    def test_successful_leave_submission_with_proof_documents(self):
+        """Student submits leave with multiple valid proof attachments."""
+        self.client.login(username='student_alice', password='Password@123')
+        from_date = datetime.date.today() + datetime.timedelta(days=1)
+
+        pdf_content = b"%PDF-1.4 sample pdf content for medical certificate"
+        pdf_file = SimpleUploadedFile("medical_cert.pdf", pdf_content, content_type="application/pdf")
+
+        jpeg_content = b"\xff\xd8\xff\xe0" + b"sample jpeg image bytes"
+        jpg_file = SimpleUploadedFile("hospital_slip.jpg", jpeg_content, content_type="image/jpeg")
+
+        post_data = {
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'half_day_session': LeaveApplication.HalfDaySession.NOT_APPLICABLE,
+            'from_date': from_date.strftime('%Y-%m-%d'),
+            'to_date': from_date.strftime('%Y-%m-%d'),
+            'reason': 'Fever and medical consultation.',
+            'proof_documents': [pdf_file, jpg_file],
+        }
+        response = self.client.post('/students/apply/', post_data, follow=True)
+        self.assertEqual(response.status_code, 200)
+
+        leave = LeaveApplication.objects.filter(student=self.profile).first()
+        self.assertIsNotNone(leave)
+        self.assertEqual(leave.documents.count(), 2)
+
+    def test_date_validation_to_date_before_from_date(self):
+        """Form rejects To Date earlier than From Date."""
+        form = LeaveApplicationForm(data={
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'half_day_session': LeaveApplication.HalfDaySession.NOT_APPLICABLE,
+            'from_date': '2026-11-15',
+            'to_date': '2026-11-10',
+            'reason': 'Invalid dates test',
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('to_date', form.errors)
+
+    def test_half_day_validation_rules(self):
+        """Half-day leave must be on a single date and require Forenoon/Afternoon."""
+        # 1. Multi-day half-day rejected
+        form1 = LeaveApplicationForm(data={
+            'leave_type': LeaveApplication.LeaveType.HALF_DAY,
+            'half_day_session': LeaveApplication.HalfDaySession.FORENOON,
+            'from_date': '2026-11-10',
+            'to_date': '2026-11-11',
+            'reason': 'Half day multi days',
+        })
+        self.assertFalse(form1.is_valid())
+        self.assertIn('to_date', form1.errors)
+
+        # 2. Session NOT_APPLICABLE rejected
+        form2 = LeaveApplicationForm(data={
+            'leave_type': LeaveApplication.LeaveType.HALF_DAY,
+            'half_day_session': LeaveApplication.HalfDaySession.NOT_APPLICABLE,
+            'from_date': '2026-11-10',
+            'to_date': '2026-11-10',
+            'reason': 'Half day missing session',
+        })
+        self.assertFalse(form2.is_valid())
+        self.assertIn('half_day_session', form2.errors)
+
+    def test_proof_documents_max_limit_enforced(self):
+        """Uploading more than 5 proof documents is rejected."""
+        files = [
+            SimpleUploadedFile(f"doc_{i}.pdf", b"%PDF-1.4 file content", content_type="application/pdf")
+            for i in range(6)
+        ]
+        form = LeaveApplicationForm(
+            data={
+                'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+                'half_day_session': LeaveApplication.HalfDaySession.NOT_APPLICABLE,
+                'from_date': '2026-11-10',
+                'to_date': '2026-11-10',
+                'reason': 'Testing file limit',
+            },
+            files={'proof_documents': files}
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('You can upload a maximum of 5', str(form.errors))
+
+    def test_proof_document_invalid_type_rejected(self):
+        """Uploading an executable or unsupported file extension is rejected."""
+        exe_file = SimpleUploadedFile("malicious.exe", b"MZ fake executable content", content_type="application/x-msdownload")
+        form = LeaveApplicationForm(
+            data={
+                'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+                'half_day_session': LeaveApplication.HalfDaySession.NOT_APPLICABLE,
+                'from_date': '2026-11-10',
+                'to_date': '2026-11-10',
+                'reason': 'Testing file types',
+            },
+            files={'proof_documents': [exe_file]}
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('Unsupported file format', str(form.errors))
+
+    # --- Object-Level Security & Authorization ---
+
+    def test_student_cannot_view_another_students_application(self):
+        """Student A cannot access or track Student B's leave application."""
+        # Create application for student B (Bob)
+        bobs_leave = LeaveApplication.objects.create(
+            student=self.other_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=datetime.date.today(),
+            to_date=datetime.date.today(),
+            reason="Bob's private leave request.",
+            status=LeaveApplication.Status.PENDING_MENTOR,
+        )
+
+        # Alice attempts to access Bob's application
+        self.client.login(username='student_alice', password='Password@123')
+        response = self.client.get(f'/students/track/{bobs_leave.pk}/')
+        self.assertEqual(response.status_code, 403)
 

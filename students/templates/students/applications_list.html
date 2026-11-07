@@ -1,0 +1,100 @@
+{% extends "students/base_student.html" %}
+
+{% block title %}{{ page_heading }} – LeaveEase{% endblock %}
+{% block page_title %}{{ page_heading }}{% endblock %}
+
+{% block content %}
+{% with active_section=active_tab %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <!-- Category Filter Tabs -->
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="{% url 'students:my_applications' %}" class="btn btn--sm {% if active_tab == 'all' %}btn--primary{% else %}btn--outline{% endif %}">
+                All Applications
+            </a>
+            <a href="{% url 'students:pending_applications' %}" class="btn btn--sm {% if active_tab == 'pending' %}btn--primary{% else %}btn--outline{% endif %}">
+                Pending Reviews
+            </a>
+            <a href="{% url 'students:approved_applications' %}" class="btn btn--sm {% if active_tab == 'approved' %}btn--primary{% else %}btn--outline{% endif %}">
+                Approved
+            </a>
+            <a href="{% url 'students:rejected_applications' %}" class="btn btn--sm {% if active_tab == 'rejected' %}btn--primary{% else %}btn--outline{% endif %}">
+                Rejected
+            </a>
+        </div>
+
+        <a href="{% url 'students:apply_leave' %}" class="btn btn--primary btn--sm">
+            + New Leave Application
+        </a>
+    </div>
+
+    {% if applications %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>App #</th>
+                    <th>Leave Type</th>
+                    <th>From Date</th>
+                    <th>To Date</th>
+                    <th>Days</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Submitted On</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in applications %}
+                <tr>
+                    <td><strong>#{{ leave.id }}</strong></td>
+                    <td>
+                        {{ leave.get_leave_type_display }}
+                        {% if leave.leave_type == 'HALF_DAY' %}
+                            <br><small style="color: var(--color-gray-500);">{{ leave.get_half_day_session_display }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ leave.from_date|date:"d M Y" }}</td>
+                    <td>{{ leave.to_date|date:"d M Y" }}</td>
+                    <td>{{ leave.total_days }} day(s)</td>
+                    <td style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ leave.reason }}">
+                        {{ leave.reason|truncatewords:8 }}
+                    </td>
+                    <td>
+                        {% if leave.status == 'APPROVED' %}
+                            <span class="badge badge--approved">Approved</span>
+                        {% elif leave.status == 'REJECTED' %}
+                            <span class="badge badge--rejected">
+                                Rejected by {{ leave.get_rejection_stage_display|default:"Authority" }}
+                            </span>
+                        {% elif leave.status == 'PENDING_MENTOR' %}
+                            <span class="badge badge--pending">Stage 1: Pending Mentor</span>
+                        {% elif leave.status == 'PENDING_TEACHER' %}
+                            <span class="badge badge--pending">Stage 2: Pending Class Teacher</span>
+                        {% elif leave.status == 'PENDING_HOD' %}
+                            <span class="badge badge--pending">Stage 3: Pending HOD</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ leave.created_at|date:"d M Y, h:i A" }}</td>
+                    <td>
+                        <a href="{% url 'students:track_application' leave.pk %}" class="btn btn--outline btn--sm">
+                            Track
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state__icon">&#128203;</div>
+        <p class="empty-state__text">No applications found in this category.</p>
+        <div style="margin-top: 14px;">
+            <a href="{% url 'students:apply_leave' %}" class="btn btn--primary btn--sm">Submit New Leave Application</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endwith %}
+{% endblock %}

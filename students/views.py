@@ -1,14 +1,339 @@
 """
 students/views.py
 =================
-Views for the students application.
-Modular stub - business logic will be implemented in subsequent phases.
+Views for the complete LeaveEase Student Dashboard:
+1. Overview
+2. Apply for Leave
+3. My Applications (All)
+4. Pending Applications
+5. Approved Applications
+6. Rejected Applications
+7. Track Application
+8. Profile & Contact Management
+Plus secure proof document downloads.
 """
 
-from django.http import HttpResponse
-from django.shortcuts import render
+import mimetypes
+import os
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import FileResponse, Http404, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+
+from accounts.decorators import role_required
+from accounts.forms import StudentProfileForm
+from accounts.models import User
+from leave_management.forms import LeaveApplicationForm
+from leave_management.models import LeaveApplication, LeaveDocument, Approval
+from students.models import StudentProfile
 
 
-def index(request):
-    """Entrypoint / dashboard view for students."""
-    return render(request, 'students/index.html')
+# ---------------------------------------------------------------------------
+# Helper
+# ---------------------------------------------------------------------------
+
+def _get_student_profile_or_redirect(request):
+    """Retrieves authenticated student profile or redirects if incomplete."""
+    try:
+        return request.user.student_profile
+    except (AttributeError, StudentProfile.DoesNotExist):
+        return None
+
+
+# ---------------------------------------------------------------------------
+# 1. Overview
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def student_dashboard_overview(request):
+    """
+    Section 1: Student Dashboard Overview.
+    Displays metrics, attendance summary, assigned faculty, and recent leaves.
+    """
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        messages.error(request, 'Student profile not found. Please contact administration.')
+        return redirect('accounts:profile')
+
+    applications = profile.leave_applications.all()
+    total_count = applications.count()
+    pending_count = applications.filter(status__in=[
+        LeaveApplication.Status.PENDING_MENTOR,
+        LeaveApplication.Status.PENDING_TEACHER,
+        LeaveApplication.Status.PENDING_HOD,
+    ]).count()
+    approved_count = applications.filter(status=LeaveApplication.Status.APPROVED).count()
+    rejected_count = applications.filter(status=LeaveApplication.Status.REJECTED).count()
+    recent_applications = applications.order_by('-created_at')[:5]
+
+    attendance = getattr(profile, 'attendance_record', None)
+
+    context = {
+        'profile': profile,
+        'total_count': total_count,
+        'pending_count': pending_count,
+        'approved_count': approved_count,
+        'rejected_count': rejected_count,
+        'recent_applications': recent_applications,
+        'attendance': attendance,
+    }
+    return render(request, 'students/dashboard_overview.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 2. Apply for Leave
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def apply_leave(request):
+    """
+    Section 2: Apply for Leave.
+    Pre-populates academic profile from authenticated session, validates
+    leave dates and up to 5 optional proof documents, and creates record in MySQL.
+    """
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        messages.error(request, 'Please complete your student profile before applying for leave.')
+        return redirect('accounts:profile')
+
+    if not profile.mentor or not profile.class_teacher:
+        messages.warning(
+            request,
+            'Warning: Assigned Mentor or Class Teacher is missing. '
+            'Your application will need approval assignment from your department HOD.'
+        )
+
+    form = LeaveApplicationForm(request.POST or None, request.FILES or None)
+
+    if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            leave = form.save(commit=False)
+            leave.student = profile
+            leave.status = LeaveApplication.Status.PENDING_MENTOR
+            leave.save()
+
+            # Process up to 5 optional proof documents
+            uploaded_files = request.FILES.getlist('proof_documents')
+            for f in uploaded_files:
+                LeaveDocument.objects.create(
+                    application=leave,
+                    file=f,
+                    file_name=f.name,
+                    file_size=f.size,
+                )
+
+        messages.success(
+            request,
+            f'Leave application #{leave.id} submitted successfully! Forwarded to your Mentor for Stage 1 review.'
+        )
+        return redirect('students:track_application', pk=leave.pk)
+
+    context = {
+        'form': form,
+        'profile': profile,
+    }
+    return render(request, 'students/apply_leave.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 3. My Applications (All)
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def my_applications(request):
+    """Section 3: List all applications submitted by the authenticated student."""
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        return redirect('accounts:profile')
+
+    applications = profile.leave_applications.order_by('-created_at')
+    context = {
+        'profile': profile,
+        'applications': applications,
+        'page_heading': 'My Leave Applications',
+        'active_tab': 'all',
+        'total_count': applications.count(),
+    }
+    return render(request, 'students/applications_list.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 4. Pending Applications
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def pending_applications(request):
+    """Section 4: Filtered view of in-review applications."""
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        return redirect('accounts:profile')
+
+    applications = profile.leave_applications.filter(
+        status__in=[
+            LeaveApplication.Status.PENDING_MENTOR,
+            LeaveApplication.Status.PENDING_TEACHER,
+            LeaveApplication.Status.PENDING_HOD,
+        ]
+    ).order_by('-created_at')
+
+    context = {
+        'profile': profile,
+        'applications': applications,
+        'page_heading': 'Pending Applications',
+        'active_tab': 'pending',
+        'total_count': applications.count(),
+    }
+    return render(request, 'students/applications_list.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 5. Approved Applications
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def approved_applications(request):
+    """Section 5: Filtered view of approved applications."""
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        return redirect('accounts:profile')
+
+    applications = profile.leave_applications.filter(
+        status=LeaveApplication.Status.APPROVED
+    ).order_by('-created_at')
+
+    context = {
+        'profile': profile,
+        'applications': applications,
+        'page_heading': 'Approved Applications',
+        'active_tab': 'approved',
+        'total_count': applications.count(),
+    }
+    return render(request, 'students/applications_list.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 6. Rejected Applications
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def rejected_applications(request):
+    """Section 6: Filtered view of rejected applications with rejection stage & remarks."""
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        return redirect('accounts:profile')
+
+    applications = profile.leave_applications.filter(
+        status=LeaveApplication.Status.REJECTED
+    ).order_by('-created_at')
+
+    context = {
+        'profile': profile,
+        'applications': applications,
+        'page_heading': 'Rejected Applications',
+        'active_tab': 'rejected',
+        'total_count': applications.count(),
+    }
+    return render(request, 'students/applications_list.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 7. Track Application
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def track_application(request, pk):
+    """
+    Section 7: Step-by-step visual tracker and audit details.
+    Object-level security: Prevents students from accessing another student's applications.
+    """
+    profile = _get_student_profile_or_redirect(request)
+    application = get_object_or_404(LeaveApplication, pk=pk)
+
+    # Object-level authorization check
+    if application.student != profile:
+        raise PermissionDenied("You do not have permission to access another student's leave application.")
+
+    approvals = application.approvals.order_by('decision_date')
+    documents = application.documents.all()
+
+    # Build stage state dictionary
+    mentor_approval = approvals.filter(level=Approval.Level.MENTOR).first()
+    teacher_approval = approvals.filter(level=Approval.Level.CLASS_TEACHER).first()
+    hod_approval = approvals.filter(level=Approval.Level.HOD).first()
+
+    context = {
+        'profile': profile,
+        'application': application,
+        'approvals': approvals,
+        'documents': documents,
+        'mentor_approval': mentor_approval,
+        'teacher_approval': teacher_approval,
+        'hod_approval': hod_approval,
+    }
+    return render(request, 'students/track_application.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 8. Profile
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.STUDENT)
+def student_profile_view(request):
+    """Section 8: View academic enrollment data and update WhatsApp contact number."""
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        return redirect('accounts:profile')
+
+    form = StudentProfileForm(request.POST or None, instance=profile)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Your contact details have been updated successfully.')
+        return redirect('students:profile')
+
+    attendance = getattr(profile, 'attendance_record', None)
+
+    context = {
+        'profile': profile,
+        'form': form,
+        'attendance': attendance,
+    }
+    return render(request, 'students/profile.html', context)
+
+
+# ---------------------------------------------------------------------------
+# Document Download (Protected)
+# ---------------------------------------------------------------------------
+
+@login_required
+def download_document(request, pk):
+    """
+    Secure document download endpoint with strict object-level access control.
+    """
+    document = get_object_or_404(LeaveDocument, pk=pk)
+
+    # Students may only download documents attached to their own applications
+    if request.user.role == User.Role.STUDENT:
+        if document.application.student.user != request.user:
+            return HttpResponseForbidden('You do not have permission to download this document.')
+
+    if not document.file or not os.path.exists(document.file.path):
+        raise Http404('The requested file was not found on the server.')
+
+    mime_type, _ = mimetypes.guess_type(document.file.path)
+    return FileResponse(
+        open(document.file.path, 'rb'),
+        content_type=mime_type or 'application/octet-stream',
+        as_attachment=True,
+        filename=document.file_name or os.path.basename(document.file.name)
+    )

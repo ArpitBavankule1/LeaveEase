@@ -121,16 +121,8 @@ def dashboard(request):
 @login_required
 @role_required(User.Role.STUDENT)
 def student_dashboard(request):
-    """Dashboard view restricted to students."""
-    user = request.user
-    profile = getattr(user, 'student_profile', None)
-    attendance = getattr(profile, 'attendance_record', None) if profile else None
-    context = {
-        'user': user,
-        'profile': profile,
-        'attendance': attendance,
-    }
-    return render(request, 'accounts/dashboard_student.html', context)
+    """Dashboard entrypoint for students: routes to complete student dashboard."""
+    return redirect('students:overview')
 
 
 @login_required

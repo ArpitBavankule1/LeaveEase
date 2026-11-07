@@ -301,7 +301,7 @@ class AuthenticationAndRoleTests(TestCase):
             'password': 'Password@123',
         }, follow=True)
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'accounts/dashboard_student.html')
+        self.assertTemplateUsed(response, 'students/dashboard_overview.html')
         self.assertTrue(response.context['user'].is_authenticated)
         self.assertEqual(response.context['user'].role, User.Role.STUDENT)
 

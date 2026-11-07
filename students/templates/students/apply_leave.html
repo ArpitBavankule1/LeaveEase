@@ -1,0 +1,145 @@
+{% extends "students/base_student.html" %}
+
+{% block title %}Apply for Leave – LeaveEase{% endblock %}
+{% block page_title %}College Leave Application Form{% endblock %}
+
+{% block content %}
+{% with active_section='apply' %}
+<div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; align-items: start;">
+
+    <!-- Left Column: Student Academic Profile (Auto-populated & Read-only) -->
+    <div class="card">
+        <h3 class="card__title">Applicant Academic Details</h3>
+        <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 16px;">
+            Auto-populated from your authenticated student enrollment record.
+        </p>
+
+        <div class="form-group">
+            <label>Student Full Name</label>
+            <input type="text" value="{{ profile.user.get_full_name|default:profile.user.username }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Roll Number</label>
+                <input type="text" value="{{ profile.roll_number }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+                <label>Department</label>
+                <input type="text" value="{{ profile.department.code }} - {{ profile.department.name }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Academic Batch</label>
+                <input type="text" value="{{ profile.batch }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+                <label>Class Section</label>
+                <input type="text" value="{{ profile.section }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>WhatsApp Contact Number</label>
+            <input type="text" value="{{ profile.whatsapp_number }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+        </div>
+
+        <div style="border-top: 1px solid var(--color-gray-200); padding-top: 14px; margin-top: 14px;">
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600;">
+                    Stage 1 Review Authority (Mentor)
+                </label>
+                <p style="font-weight: 600; color: var(--color-gray-900);">
+                    {{ profile.mentor.get_full_name|default:"Not Assigned" }}
+                </p>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600;">
+                    Stage 2 Review Authority (Class Teacher)
+                </label>
+                <p style="font-weight: 600; color: var(--color-gray-900);">
+                    {{ profile.class_teacher.get_full_name|default:"Not Assigned" }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Leave Application Submission Form -->
+    <div class="card">
+        <h3 class="card__title">Leave Request Specifications</h3>
+        <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 16px;">
+            Specify your leave duration and state the justification clearly.
+        </p>
+
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_leave_type">Leave Type *</label>
+                    {{ form.leave_type }}
+                    {% for error in form.leave_type.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_half_day_session">Half-Day Session (if applicable)</label>
+                    {{ form.half_day_session }}
+                    {% for error in form.half_day_session.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_from_date">From Date *</label>
+                    {{ form.from_date }}
+                    {% for error in form.from_date.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_to_date">To Date *</label>
+                    {{ form.to_date }}
+                    {% for error in form.to_date.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_reason">Detailed Reason for Leave *</label>
+                {{ form.reason }}
+                {% for error in form.reason.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_proof_documents">Supporting Proof Documents (Optional)</label>
+                {{ form.proof_documents }}
+                <p style="font-size: 0.8rem; color: var(--color-gray-500); margin-top: 4px;">
+                    Upload up to 5 optional proof documents (.pdf, .jpg, .jpeg, .png). Maximum 5MB per file.
+                </p>
+                {% for error in form.proof_documents.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+
+            <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 12px 16px; margin-bottom: 20px;">
+                <p style="font-size: 0.85rem; color: var(--color-gray-700); margin: 0;">
+                    &#9432; <strong>Mandatory Sequential Workflow:</strong>
+                    Upon submission, this application will be sent to your assigned <strong>Mentor</strong> for Stage 1 review.
+                    If approved, it progresses to your <strong>Class Teacher</strong> (Stage 2), and finally to the <strong>HOD</strong> (Stage 3).
+                    Once submitted, application details cannot be modified.
+                </p>
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--block">
+                Submit Leave Application
+            </button>
+        </form>
+    </div>
+
+</div>
+{% endwith %}
+{% endblock %}

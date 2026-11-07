@@ -1,0 +1,11 @@
+{% extends "dashboard_base.html" %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'students:overview' %}" class="{% if active_section == 'overview' %}active{% endif %}">Overview</a></li>
+<li><a href="{% url 'students:apply_leave' %}" class="{% if active_section == 'apply' %}active{% endif %}">Apply for Leave</a></li>
+<li><a href="{% url 'students:my_applications' %}" class="{% if active_section == 'all' %}active{% endif %}">My Applications</a></li>
+<li><a href="{% url 'students:pending_applications' %}" class="{% if active_section == 'pending' %}active{% endif %}">Pending Applications</a></li>
+<li><a href="{% url 'students:approved_applications' %}" class="{% if active_section == 'approved' %}active{% endif %}">Approved Applications</a></li>
+<li><a href="{% url 'students:rejected_applications' %}" class="{% if active_section == 'rejected' %}active{% endif %}">Rejected Applications</a></li>
+<li><a href="{% url 'students:profile' %}" class="{% if active_section == 'profile' %}active{% endif %}">My Profile</a></li>
+{% endblock %}
