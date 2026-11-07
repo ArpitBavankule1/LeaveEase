@@ -1,0 +1,127 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Staff &amp; Student Management – LeaveEase{% endblock %}
+{% block page_title %}Department Staff &amp; Student Administration{% endblock %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'leaves:hod_dashboard' %}">Leave Approvals</a></li>
+<li><a href="{% url 'core:academic_calendar' %}">Academic Calendar</a></li>
+<li><a href="{% url 'core:attendance_management' %}">Attendance</a></li>
+<li><a href="{% url 'core:hod_reports' %}">Leave Reports</a></li>
+<li><a href="{% url 'core:staff_student_management' %}" class="active">Staff &amp; Students</a></li>
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}
+
+{% block content %}
+
+<!-- Faculty & Staff Section -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <div>
+            <h2 class="card__title" style="margin-bottom: 4px;">Department Faculty &amp; Reviewers</h2>
+            <p style="font-size: 0.85rem; color: var(--color-gray-500);">Faculty members eligible to be assigned as Mentors or Class Teachers.</p>
+        </div>
+        <a href="{% url 'accounts:register_staff' %}" class="btn btn--primary btn--sm">
+            + Register New Staff
+        </a>
+    </div>
+
+    {% if staff_members %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Staff Name</th>
+                    <th>Role</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Email</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for staff in staff_members %}
+                <tr>
+                    <td><strong>{{ staff.user.get_full_name|default:staff.user.username }}</strong></td>
+                    <td>
+                        <span class="badge badge--pending" style="background: #e8f0fe; color: #1a73e8;">
+                            {{ staff.user.get_role_display }}
+                        </span>
+                    </td>
+                    <td>{{ staff.department.code }}</td>
+                    <td>{{ staff.designation|default:"Faculty" }}</td>
+                    <td>{{ staff.user.email|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color: var(--color-gray-500); font-style: italic;">No staff profiles registered yet.</p>
+    {% endif %}
+</div>
+
+<!-- Students & Reviewer Assignments Section -->
+<div class="card">
+    <h2 class="card__title" style="margin-bottom: 4px;">Student Reviewer Assignments</h2>
+    <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 18px;">
+        Assign the dedicated Mentor (Stage 1) and Class Teacher (Stage 2) for each enrolled student.
+    </p>
+
+    {% if students %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Roll Number</th>
+                    <th>Student Name</th>
+                    <th>Batch / Sec</th>
+                    <th>Assigned Mentor</th>
+                    <th>Assigned Class Teacher</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for student in students %}
+                <tr>
+                    <td><strong>{{ student.roll_number }}</strong></td>
+                    <td>{{ student.user.get_full_name }}</td>
+                    <td>{{ student.batch }} ({{ student.section }})</td>
+                    <form method="post" action="{% url 'core:assign_student_reviewers' student.id %}">
+                        {% csrf_token %}
+                        <td>
+                            <select name="mentor" style="padding: 6px 10px; border-radius: 4px; border: 1px solid var(--color-gray-300); font-size: 0.85rem;">
+                                <option value="">-- Select Mentor --</option>
+                                {% for m in mentors %}
+                                <option value="{{ m.id }}" {% if student.mentor_id == m.id %}selected{% endif %}>
+                                    {{ m.get_full_name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select name="class_teacher" style="padding: 6px 10px; border-radius: 4px; border: 1px solid var(--color-gray-300); font-size: 0.85rem;">
+                                <option value="">-- Select Class Teacher --</option>
+                                {% for ct in class_teachers %}
+                                <option value="{{ ct.id }}" {% if student.class_teacher_id == ct.id %}selected{% endif %}>
+                                    {{ ct.get_full_name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <button type="submit" class="btn btn--outline btn--sm">
+                                Save Assignments
+                            </button>
+                        </td>
+                    </form>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color: var(--color-gray-500); font-style: italic;">No students registered yet.</p>
+    {% endif %}
+</div>
+{% endblock %}
+

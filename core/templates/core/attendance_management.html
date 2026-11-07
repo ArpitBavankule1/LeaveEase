@@ -1,0 +1,102 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Attendance Management – LeaveEase{% endblock %}
+{% block page_title %}Student Attendance Monitoring &amp; Thresholds{% endblock %}
+
+{% block sidebar_nav %}
+{% if request.user.is_mentor %}
+    <li><a href="{% url 'leaves:mentor_dashboard' %}">Review Queue</a></li>
+    <li><a href="{% url 'core:attendance_management' %}" class="active">Attendance</a></li>
+    <li><a href="{% url 'core:academic_calendar' %}">Academic Calendar</a></li>
+{% elif request.user.is_class_teacher %}
+    <li><a href="{% url 'leaves:class_teacher_dashboard' %}">Review Queue</a></li>
+    <li><a href="{% url 'core:attendance_management' %}" class="active">Attendance</a></li>
+    <li><a href="{% url 'core:academic_calendar' %}">Academic Calendar</a></li>
+{% elif request.user.is_hod %}
+    <li><a href="{% url 'leaves:hod_dashboard' %}">Leave Approvals</a></li>
+    <li><a href="{% url 'core:academic_calendar' %}">Academic Calendar</a></li>
+    <li><a href="{% url 'core:attendance_management' %}" class="active">Attendance</a></li>
+    <li><a href="{% url 'core:hod_reports' %}">Leave Reports</a></li>
+    <li><a href="{% url 'core:staff_student_management' %}">Staff &amp; Students</a></li>
+{% endif %}
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-card__value">{{ total_students }}</div>
+        <div class="stat-card__label">Total Enrolled Students</div>
+    </div>
+    <div class="stat-card {% if low_attendance_count > 0 %}stat-card--danger{% else %}stat-card--success{% endif %}">
+        <div class="stat-card__value">{{ low_attendance_count }}</div>
+        <div class="stat-card__label">Below 75% Attendance Alert</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 class="card__title">Attendance Roster</h2>
+    <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 20px;">
+        College policy requires minimum <strong>75% attendance</strong>. Applications from students with low attendance should be thoroughly reviewed.
+    </p>
+
+    {% if students %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Roll Number</th>
+                    <th>Student Name</th>
+                    <th>Batch / Sec</th>
+                    <th>Classes Attended / Total</th>
+                    <th>Attendance %</th>
+                    <th>Status</th>
+                    {% if request.user.is_hod %}<th>Update Record</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for student in students %}
+                <tr>
+                    <td><strong>{{ student.roll_number }}</strong></td>
+                    <td>{{ student.user.get_full_name }}</td>
+                    <td>{{ student.batch }} ({{ student.section }})</td>
+                    <td>
+                        {{ student.attendance_record.attended_classes }} / {{ student.attendance_record.total_classes }}
+                    </td>
+                    <td>
+                        <strong style="color: {% if student.attendance_record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %}; font-size: 1.05rem;">
+                            {{ student.attendance_record.percentage }}%
+                        </strong>
+                    </td>
+                    <td>
+                        {% if student.attendance_record.is_low_attendance %}
+                            <span class="badge badge--rejected">Below 75%</span>
+                        {% else %}
+                            <span class="badge badge--approved">Eligible</span>
+                        {% endif %}
+                    </td>
+                    {% if request.user.is_hod %}
+                    <td>
+                        <form method="post" action="{% url 'core:update_student_attendance' student.id %}" style="display: flex; gap: 6px; align-items: center;">
+                            {% csrf_token %}
+                            <input type="number" name="attended_classes" value="{{ student.attendance_record.attended_classes }}" min="0" max="500" style="width: 70px; padding: 4px 6px;" title="Attended">
+                            <span>/</span>
+                            <input type="number" name="total_classes" value="{{ student.attendance_record.total_classes }}" min="1" max="500" style="width: 70px; padding: 4px 6px;" title="Total">
+                            <button type="submit" class="btn btn--outline btn--sm">Save</button>
+                        </form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state__icon">&#128221;</div>
+        <p class="empty-state__text">No students registered in this department yet.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
