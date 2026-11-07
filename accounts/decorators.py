@@ -17,27 +17,39 @@ Usage::
 """
 
 from functools import wraps
-
+from django.contrib.auth import REDIRECT_FIELD_NAME
 from django.http import HttpResponseForbidden
+from django.shortcuts import redirect
 
 
 def role_required(*allowed_roles):
     """
-    Decorator that restricts a view to users whose ``role`` is in
-    *allowed_roles*.  Returns **403 Forbidden** for unauthorised roles.
-
-    Must be applied **after** ``@login_required`` so that
-    ``request.user`` is guaranteed to be authenticated.
+    Decorator that restricts a view to users whose ``role`` is in *allowed_roles*.
+    
+    Security rules:
+    - Unauthenticated users are redirected to login.
+    - Inactive accounts are blocked with 403 Forbidden.
+    - Users without the required role are blocked with 403 Forbidden.
     """
 
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return redirect(f"/accounts/login/?{REDIRECT_FIELD_NAME}={request.path}")
+
+            if not request.user.is_active:
+                return HttpResponseForbidden(
+                    '<h1>403 Forbidden</h1>'
+                    '<p>Your account is inactive. Please contact your administrator.</p>'
+                )
+
             if request.user.role not in allowed_roles:
                 return HttpResponseForbidden(
                     '<h1>403 Forbidden</h1>'
-                    '<p>You do not have permission to access this page.</p>'
+                    f'<p>Access denied. This page is restricted to: {", ".join(allowed_roles)}.</p>'
                 )
+
             return view_func(request, *args, **kwargs)
 
         return _wrapped

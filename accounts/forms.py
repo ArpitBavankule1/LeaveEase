@@ -49,6 +49,10 @@ class LoginForm(forms.Form):
         if username and password:
             user = authenticate(username=username, password=password)
             if user is None:
+                # Check if user exists and password is correct, but account is deactivated
+                existing_user = User.objects.filter(username=username).first()
+                if existing_user and existing_user.check_password(password) and not existing_user.is_active:
+                    raise forms.ValidationError('This account is inactive.')
                 raise forms.ValidationError('Invalid username or password.')
             if not user.is_active:
                 raise forms.ValidationError('This account is inactive.')
@@ -126,7 +130,10 @@ class StudentRegistrationForm(forms.ModelForm):
         return roll
 
     def save(self, commit=True):
-        """Create User then StudentProfile."""
+        """Create User (role=STUDENT), StudentProfile, and initial AttendanceRecord atomically."""
+        from django.db import transaction
+        from attendance.models import AttendanceRecord
+
         cd = self.cleaned_data
         user = User(
             username=cd['username'],
@@ -134,14 +141,22 @@ class StudentRegistrationForm(forms.ModelForm):
             last_name=cd['last_name'],
             email=cd['email'],
             role=User.Role.STUDENT,
+            is_staff=False,
+            is_superuser=False,
+            is_active=True,
         )
         user.set_password(cd['password'])
 
         if commit:
-            user.save()
-            profile = super().save(commit=False)
-            profile.user = user
-            profile.save()
+            with transaction.atomic():
+                user.save()
+                profile = super().save(commit=False)
+                profile.user = user
+                profile.save()
+                AttendanceRecord.objects.get_or_create(
+                    student=profile,
+                    defaults={'total_classes': 100, 'attended_classes': 85}
+                )
         return user
 
 
@@ -195,7 +210,9 @@ class StaffRegistrationForm(forms.ModelForm):
         return email
 
     def save(self, commit=True):
-        """Create User then StaffProfile."""
+        """Create User (role in MENTOR, CLASS_TEACHER, HOD) and StaffProfile atomically."""
+        from django.db import transaction
+
         cd = self.cleaned_data
         user = User(
             username=cd['username'],
@@ -203,14 +220,18 @@ class StaffRegistrationForm(forms.ModelForm):
             last_name=cd['last_name'],
             email=cd['email'],
             role=cd['role'],
+            is_staff=True,
+            is_superuser=False,
+            is_active=True,
         )
         user.set_password(cd['password'])
 
         if commit:
-            user.save()
-            profile = super().save(commit=False)
-            profile.user = user
-            profile.save()
+            with transaction.atomic():
+                user.save()
+                profile = super().save(commit=False)
+                profile.user = user
+                profile.save()
         return user
 
 

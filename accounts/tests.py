@@ -205,64 +205,272 @@ class LoginFormTests(TestCase):
 
 
 @override_settings(DATABASES=TEST_DATABASES)
-class ViewTests(TestCase):
-    """Tests for accounts views."""
+class AuthenticationAndRoleTests(TestCase):
+    """
+    Comprehensive tests for the LeaveEase Authentication Module:
+    1. Student login & registration (role=STUDENT hardcoded, password hashed).
+    2. Mentor login & dashboard redirection.
+    3. Class Teacher login & dashboard redirection.
+    4. HOD login & dashboard redirection.
+    5. Logout functionality.
+    6. Role-based access control & unauthorized dashboard blocking (403).
+    7. Inactive user blocking.
+    8. Staff registration restricted strictly to HOD.
+    """
 
     def setUp(self):
-        self.dept = Department.objects.create(name='CSE', code='CSE')
-        self.student = User.objects.create_user(
-            username='viewstudent', password='securepass123',
-            role=User.Role.STUDENT,
-        )
-        StudentProfile.objects.create(
-            user=self.student, department=self.dept,
-            batch='2023', section='A', roll_number='V001',
-            whatsapp_number='1234567890',
-        )
-        self.hod = User.objects.create_user(
-            username='viewhod', password='securepass123',
+        self.dept = Department.objects.create(name='Master of Computer Applications', code='MCA')
+
+        # 1. HOD User
+        self.hod_user = User.objects.create_user(
+            username='hod_user',
+            password='Password@123',
+            email='hod@leaveease.edu',
             role=User.Role.HOD,
+            first_name='Head',
+            last_name='Department',
+            is_staff=True,
+        )
+        self.hod_profile = StaffProfile.objects.create(
+            user=self.hod_user,
+            department=self.dept,
+            designation='Professor & HOD',
+            staff_id='MCA-HOD-01',
         )
 
-    def test_login_page_loads(self):
-        response = self.client.get('/accounts/login/')
+        # 2. Class Teacher User
+        self.teacher_user = User.objects.create_user(
+            username='teacher_user',
+            password='Password@123',
+            email='teacher@leaveease.edu',
+            role=User.Role.CLASS_TEACHER,
+            first_name='Prof. Shivani',
+            last_name='Dhabadge',
+            is_staff=True,
+        )
+        self.teacher_profile = StaffProfile.objects.create(
+            user=self.teacher_user,
+            department=self.dept,
+            designation='Assistant Professor & Class Teacher',
+            staff_id='MCA-CT-01',
+        )
+
+        # 3. Mentor User
+        self.mentor_user = User.objects.create_user(
+            username='mentor_user',
+            password='Password@123',
+            email='mentor@leaveease.edu',
+            role=User.Role.MENTOR,
+            first_name='Prof. Mrunali',
+            last_name='Koli',
+            is_staff=True,
+        )
+        self.mentor_profile = StaffProfile.objects.create(
+            user=self.mentor_user,
+            department=self.dept,
+            designation='Assistant Professor & Mentor',
+            staff_id='MCA-MEN-01',
+        )
+
+        # 4. Student User
+        self.student_user = User.objects.create_user(
+            username='student_user',
+            password='Password@123',
+            email='student@leaveease.edu',
+            role=User.Role.STUDENT,
+            first_name='Tanishka',
+            last_name='Admuthe',
+        )
+        self.student_profile = StudentProfile.objects.create(
+            user=self.student_user,
+            department=self.dept,
+            batch='2026-2028',
+            section='A',
+            roll_number='263101',
+            whatsapp_number='+918788843080',
+            mentor=self.mentor_user,
+            class_teacher=self.teacher_user,
+        )
+
+    # --- 1. Login Tests for All Four Roles ---
+
+    def test_student_login_and_redirect(self):
+        """Student login redirects to student dashboard."""
+        response = self.client.post('/accounts/login/', {
+            'username': 'student_user',
+            'password': 'Password@123',
+        }, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/dashboard_student.html')
+        self.assertTrue(response.context['user'].is_authenticated)
+        self.assertEqual(response.context['user'].role, User.Role.STUDENT)
+
+    def test_mentor_login_and_redirect(self):
+        """Mentor login redirects to mentor dashboard."""
+        response = self.client.post('/accounts/login/', {
+            'username': 'mentor_user',
+            'password': 'Password@123',
+        }, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/dashboard_mentor.html')
+        self.assertEqual(response.context['user'].role, User.Role.MENTOR)
+
+    def test_class_teacher_login_and_redirect(self):
+        """Class Teacher login redirects to class teacher dashboard."""
+        response = self.client.post('/accounts/login/', {
+            'username': 'teacher_user',
+            'password': 'Password@123',
+        }, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/dashboard_class_teacher.html')
+        self.assertEqual(response.context['user'].role, User.Role.CLASS_TEACHER)
+
+    def test_hod_login_and_redirect(self):
+        """HOD login redirects to HOD dashboard."""
+        response = self.client.post('/accounts/login/', {
+            'username': 'hod_user',
+            'password': 'Password@123',
+        }, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/dashboard_hod.html')
+        self.assertEqual(response.context['user'].role, User.Role.HOD)
+
+    # --- 2. Public Student Registration ---
+
+    def test_public_registration_creates_student_only(self):
+        """Public registration creates a STUDENT user with hashed password and profile."""
+        post_data = {
+            'username': 'new_student',
+            'first_name': 'New',
+            'last_name': 'Student',
+            'email': 'newstudent@leaveease.edu',
+            'password': 'NewPassword@123',
+            'confirm_password': 'NewPassword@123',
+            'department': self.dept.id,
+            'batch': '2026-2028',
+            'section': 'A',
+            'roll_number': '263199',
+            'whatsapp_number': '+919988776655',
+            'mentor': self.mentor_user.id,
+            'class_teacher': self.teacher_user.id,
+            'role': 'HOD',  # Attempted privilege escalation
+        }
+        response = self.client.post('/accounts/register/', post_data, follow=True)
         self.assertEqual(response.status_code, 200)
 
-    def test_register_page_loads(self):
-        response = self.client.get('/accounts/register/')
+        created_user = User.objects.get(username='new_student')
+        # Role must be strictly STUDENT despite attempted tampering
+        self.assertEqual(created_user.role, User.Role.STUDENT)
+        self.assertFalse(created_user.is_staff)
+        self.assertFalse(created_user.is_superuser)
+        # Password must be hashed
+        self.assertTrue(created_user.check_password('NewPassword@123'))
+        self.assertFalse(created_user.password == 'NewPassword@123')
+        # StudentProfile and AttendanceRecord created
+        self.assertTrue(hasattr(created_user, 'student_profile'))
+        self.assertTrue(hasattr(created_user.student_profile, 'attendance_record'))
+
+    # --- 3. Logout Functionality ---
+
+    def test_logout_redirects_and_clears_session(self):
+        """Logging out clears session and redirects to login."""
+        self.client.login(username='student_user', password='Password@123')
+        response = self.client.get('/accounts/logout/', follow=True)
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/login.html')
+        self.assertFalse(response.context['user'].is_authenticated)
 
-    def test_dashboard_requires_login(self):
-        response = self.client.get('/accounts/dashboard/')
-        self.assertEqual(response.status_code, 302)  # redirect to login
+    # --- 4. Protection of Authenticated Routes ---
 
-    def test_student_dashboard_loads(self):
-        self.client.login(username='viewstudent', password='securepass123')
-        response = self.client.get('/accounts/dashboard/')
-        self.assertEqual(response.status_code, 200)
+    def test_unauthenticated_access_redirects_to_login(self):
+        """Protected pages redirect unauthenticated requests to login."""
+        urls = [
+            '/accounts/dashboard/',
+            '/accounts/dashboard/student/',
+            '/accounts/dashboard/mentor/',
+            '/accounts/dashboard/teacher/',
+            '/accounts/dashboard/hod/',
+            '/accounts/profile/',
+            '/accounts/register/staff/',
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn('/accounts/login/', response['Location'])
 
-    def test_hod_dashboard_loads(self):
-        self.client.login(username='viewhod', password='securepass123')
-        response = self.client.get('/accounts/dashboard/')
-        self.assertEqual(response.status_code, 200)
+    # --- 5. Preventing Unauthorized Dashboard Access (403 Forbidden) ---
 
-    def test_staff_registration_requires_hod(self):
-        """Non-HOD users should get 403 on staff registration."""
-        self.client.login(username='viewstudent', password='securepass123')
+    def test_student_cannot_access_staff_dashboards(self):
+        """Student receives 403 Forbidden when trying to access staff or HOD dashboards."""
+        self.client.login(username='student_user', password='Password@123')
+        forbidden_urls = [
+            '/accounts/dashboard/mentor/',
+            '/accounts/dashboard/teacher/',
+            '/accounts/dashboard/hod/',
+            '/accounts/register/staff/',
+        ]
+        for url in forbidden_urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 403)
+
+    def test_mentor_cannot_access_unauthorized_dashboards(self):
+        """Mentor cannot access Student or HOD dashboard or staff registration."""
+        self.client.login(username='mentor_user', password='Password@123')
+        forbidden_urls = [
+            '/accounts/dashboard/student/',
+            '/accounts/dashboard/teacher/',
+            '/accounts/dashboard/hod/',
+            '/accounts/register/staff/',
+        ]
+        for url in forbidden_urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 403)
+
+    def test_class_teacher_cannot_access_hod_dashboard(self):
+        """Class teacher cannot access HOD dashboard or staff registration."""
+        self.client.login(username='teacher_user', password='Password@123')
+        forbidden_urls = [
+            '/accounts/dashboard/student/',
+            '/accounts/dashboard/hod/',
+            '/accounts/register/staff/',
+        ]
+        for url in forbidden_urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 403)
+
+    def test_hod_can_access_staff_registration(self):
+        """Only HOD can access staff registration."""
+        self.client.login(username='hod_user', password='Password@123')
         response = self.client.get('/accounts/register/staff/')
-        self.assertEqual(response.status_code, 403)
-
-    def test_staff_registration_accessible_to_hod(self):
-        self.client.login(username='viewhod', password='securepass123')
-        response = self.client.get('/accounts/register/staff/')
         self.assertEqual(response.status_code, 200)
 
-    def test_logout(self):
-        self.client.login(username='viewstudent', password='securepass123')
-        response = self.client.get('/accounts/logout/')
-        self.assertEqual(response.status_code, 302)
+    # --- 6. Inactive User Access Prevention ---
 
-    def test_profile_loads(self):
-        self.client.login(username='viewstudent', password='securepass123')
-        response = self.client.get('/accounts/profile/')
+    def test_inactive_user_cannot_login(self):
+        """Inactive accounts cannot authenticate."""
+        self.student_user.is_active = False
+        self.student_user.save()
+
+        response = self.client.post('/accounts/login/', {
+            'username': 'student_user',
+            'password': 'Password@123',
+        })
         self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context['form'], None, 'This account is inactive.')
+
+    def test_inactive_session_blocked(self):
+        """An active session that gets marked inactive is barred from dashboards."""
+        self.client.login(username='student_user', password='Password@123')
+        self.student_user.is_active = False
+        self.student_user.save()
+
+        response = self.client.get('/accounts/dashboard/student/')
+        # Inactive user cannot authenticate; redirected to login
+        self.assertIn(response.status_code, [302, 403])
+        if response.status_code == 302:
+            self.assertIn('/accounts/login/', response['Location'])
+

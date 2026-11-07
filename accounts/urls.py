@@ -21,7 +21,11 @@ urlpatterns = [
     path('register/', views.register_student, name='register_student'),
     path('register/staff/', views.register_staff, name='register_staff'),
 
-    # Dashboard & Profile
+    # Dashboards (Role-based & dedicated endpoints)
     path('dashboard/', views.dashboard, name='dashboard'),
+    path('dashboard/student/', views.student_dashboard, name='student_dashboard'),
+    path('dashboard/mentor/', views.mentor_dashboard, name='mentor_dashboard'),
+    path('dashboard/teacher/', views.class_teacher_dashboard, name='class_teacher_dashboard'),
+    path('dashboard/hod/', views.hod_dashboard, name='hod_dashboard'),
     path('profile/', views.profile_view, name='profile'),
 ]

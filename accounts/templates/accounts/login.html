@@ -8,6 +8,14 @@
         <h1 class="auth-card__title">LeaveEase</h1>
         <p class="auth-card__subtitle">College Leave Application Management System</p>
 
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
         {% if form.non_field_errors %}
         <ul class="non-field-errors">
             {% for error in form.non_field_errors %}
