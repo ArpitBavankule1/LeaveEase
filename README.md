@@ -104,37 +104,25 @@ source venv/bin/activate
 pip install django mysqlclient pillow python-dotenv
 ```
 
-### 4. Configure Environment Variables
-Create a `.env` file in the project root directory with your local configuration:
-```env
-SECRET_KEY=your-secure-secret-key
-DEBUG=True
-DB_NAME=your_database_name
-DB_USER=your_database_user
-DB_PASSWORD=your_database_password
-DB_HOST=localhost
-DB_PORT=3306
-```
-
-### 5. Create the MySQL Database
+### 4. Create the MySQL Database
 Log in to your local MySQL instance and create the database with `utf8mb4` encoding:
 ```sql
 CREATE DATABASE leaveease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 6. Apply Migrations
+### 5. Apply Migrations
 ```bash
 python manage.py migrate
 ```
 
-### 7. Create an Administrative Superuser
+### 6. Create an Administrative Superuser
 Create an initial administrative account to manage users, roles, and departments:
 ```bash
 python manage.py createsuperuser
 ```
 Follow the interactive prompts to set your administrator username and password.
 
-### 8. Run the Development Server
+### 7. Run the Development Server
 ```bash
 python manage.py runserver
 ```
