@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Register – LeaveEase{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card auth-card--wide">
+        <h1 class="auth-card__title">Student Registration</h1>
+        <p class="auth-card__subtitle">Create your LeaveEase account</p>
+
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_first_name">First Name</label>
+                    {{ form.first_name }}
+                    {% for error in form.first_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_last_name">Last Name</label>
+                    {{ form.last_name }}
+                    {% for error in form.last_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_username">Username</label>
+                    {{ form.username }}
+                    {% for error in form.username.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_email">Email</label>
+                    {{ form.email }}
+                    {% for error in form.email.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_password">Password</label>
+                    {{ form.password }}
+                    {% for error in form.password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_confirm_password">Confirm Password</label>
+                    {{ form.confirm_password }}
+                    {% for error in form.confirm_password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_department">Department</label>
+                    {{ form.department }}
+                    {% for error in form.department.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_batch">Batch</label>
+                    {{ form.batch }}
+                    {% for error in form.batch.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_section">Section</label>
+                    {{ form.section }}
+                    {% for error in form.section.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_roll_number">Roll Number</label>
+                    {{ form.roll_number }}
+                    {% for error in form.roll_number.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_whatsapp_number">WhatsApp Number</label>
+                {{ form.whatsapp_number }}
+                {% for error in form.whatsapp_number.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_mentor">Assigned Mentor</label>
+                    {{ form.mentor }}
+                    {% for error in form.mentor.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_class_teacher">Assigned Class Teacher</label>
+                    {{ form.class_teacher }}
+                    {% for error in form.class_teacher.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--block">Register</button>
+        </form>
+
+        <p class="auth-card__footer">
+            Already have an account? <a href="{% url 'accounts:login' %}">Login here</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
+

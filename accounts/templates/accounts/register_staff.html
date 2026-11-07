@@ -1,0 +1,89 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Register Staff – LeaveEase{% endblock %}
+{% block page_title %}Register New Staff{% endblock %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'accounts:dashboard' %}">Dashboard</a></li>
+<li><a href="{% url 'accounts:register_staff' %}" class="active">Register Staff</a></li>
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 600px;">
+    <h2 class="card__title">Create Staff Account</h2>
+
+    {% if form.non_field_errors %}
+    <ul class="non-field-errors">
+        {% for error in form.non_field_errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_first_name">First Name</label>
+                {{ form.first_name }}
+                {% for error in form.first_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+            <div class="form-group">
+                <label for="id_last_name">Last Name</label>
+                {{ form.last_name }}
+                {% for error in form.last_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_username">Username</label>
+                {{ form.username }}
+                {% for error in form.username.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+            <div class="form-group">
+                <label for="id_email">Email</label>
+                {{ form.email }}
+                {% for error in form.email.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_password">Password</label>
+                {{ form.password }}
+                {% for error in form.password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+            <div class="form-group">
+                <label for="id_confirm_password">Confirm Password</label>
+                {{ form.confirm_password }}
+                {% for error in form.confirm_password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="id_role">Role</label>
+            {{ form.role }}
+            {% for error in form.role.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_department">Department</label>
+                {{ form.department }}
+                {% for error in form.department.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+            <div class="form-group">
+                <label for="id_designation">Designation</label>
+                {{ form.designation }}
+                {% for error in form.designation.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block">Create Staff Account</button>
+    </form>
+</div>
+{% endblock %}
+

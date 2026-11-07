@@ -1,0 +1,35 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Mentor Dashboard – LeaveEase{% endblock %}
+{% block page_title %}Mentor Dashboard{% endblock %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'accounts:dashboard' %}" class="active">Dashboard</a></li>
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card stat-card--warning">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Pending Reviews</div>
+    </div>
+    <div class="stat-card stat-card--success">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Approved</div>
+    </div>
+    <div class="stat-card stat-card--danger">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Rejected</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 class="card__title">Pending Leave Requests</h2>
+    <div class="empty-state">
+        <div class="empty-state__icon">&#128203;</div>
+        <p class="empty-state__text">No pending leave requests at this time.</p>
+    </div>
+</div>
+{% endblock %}
+

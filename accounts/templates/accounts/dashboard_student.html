@@ -1,0 +1,39 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Student Dashboard – LeaveEase{% endblock %}
+{% block page_title %}Student Dashboard{% endblock %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'accounts:dashboard' %}" class="active">Dashboard</a></li>
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Total Applications</div>
+    </div>
+    <div class="stat-card stat-card--warning">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Pending</div>
+    </div>
+    <div class="stat-card stat-card--success">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Approved</div>
+    </div>
+    <div class="stat-card stat-card--danger">
+        <div class="stat-card__value">0</div>
+        <div class="stat-card__label">Rejected</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 class="card__title">Recent Applications</h2>
+    <div class="empty-state">
+        <div class="empty-state__icon">&#128203;</div>
+        <p class="empty-state__text">No leave applications yet. Apply for leave from the sidebar.</p>
+    </div>
+</div>
+{% endblock %}
+
