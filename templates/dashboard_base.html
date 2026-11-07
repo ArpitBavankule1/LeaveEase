@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block body %}
+<div class="page-wrapper">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar__brand">LeaveEase</div>
+        <ul class="sidebar__nav">
+            {% block sidebar_nav %}{% endblock %}
+        </ul>
+        <div class="sidebar__footer">
+            {{ request.user.get_role_display }}
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main-content">
+        <header class="header">
+            <h1 class="header__title">{% block page_title %}Dashboard{% endblock %}</h1>
+            <div class="header__user">
+                <span>{{ request.user.get_full_name|default:request.user.username }}</span>
+                <a href="{% url 'accounts:logout' %}">Logout</a>
+            </div>
+        </header>
+
+        <main class="content">
+            {% if messages %}
+            <ul class="messages">
+                {% for message in messages %}
+                <li class="{{ message.tags }}">{{ message }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+</div>
+{% endblock %}
+

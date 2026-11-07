@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}500 Server Error – LeaveEase{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card" style="text-align: center;">
+        <h1 style="font-size: 3rem; color: var(--color-danger); margin-bottom: 8px;">500</h1>
+        <h2 class="auth-card__title">Internal Server Error</h2>
+        <p style="color: var(--color-gray-700); margin: 16px 0 24px 0; font-size: 0.95rem;">
+            An unexpected error occurred while processing your request. Please try again later.
+        </p>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn--primary">
+            Return to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}
+
