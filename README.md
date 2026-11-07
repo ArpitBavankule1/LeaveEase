@@ -75,7 +75,6 @@ LeaveEase/
 │   └── templates/core/       # Calendar, attendance, reports, directory templates
 ├── templates/                 # Base layout, dashboard wrapper, error pages (403, 404, 500)
 ├── static/css/                # Pure CSS3 stylesheet
-├── .env.example               # Template for environment configuration
 └── manage.py
 ```
 
@@ -106,11 +105,7 @@ pip install django mysqlclient pillow python-dotenv
 ```
 
 ### 4. Configure Environment Variables
-Copy `.env.example` to `.env` and fill in your MySQL credentials:
-```bash
-cp .env.example .env
-```
-Edit `.env` with your local database settings:
+Create a `.env` file in the project root directory with your local configuration:
 ```env
 SECRET_KEY=your-secure-secret-key
 DEBUG=True
