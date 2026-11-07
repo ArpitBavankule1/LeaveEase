@@ -110,19 +110,19 @@ Copy `.env.example` to `.env` and fill in your MySQL credentials:
 ```bash
 cp .env.example .env
 ```
-Edit `.env`:
+Edit `.env` with your local database settings:
 ```env
 SECRET_KEY=your-secure-secret-key
 DEBUG=True
-DB_NAME=leaveease_db
-DB_USER=leaveease_user
-DB_PASSWORD=your_mysql_password
+DB_NAME=your_database_name
+DB_USER=your_database_user
+DB_PASSWORD=your_database_password
 DB_HOST=localhost
 DB_PORT=3306
 ```
 
 ### 5. Create the MySQL Database
-Log in to MySQL and create the database with `utf8mb4` encoding:
+Log in to your local MySQL instance and create the database with `utf8mb4` encoding:
 ```sql
 CREATE DATABASE leaveease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
@@ -132,21 +132,12 @@ CREATE DATABASE leaveease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 python manage.py migrate
 ```
 
-### 7. Seed Initial Demo Data (Optional but Recommended)
-Populate the database with sample departments, faculty accounts, students, academic events, and attendance records:
+### 7. Create an Administrative Superuser
+Create an initial administrative account to manage users, roles, and departments:
 ```bash
-python manage.py seed_data
+python manage.py createsuperuser
 ```
-
-**Seeded Credentials (Password: `LeaveEase@123` for all):**
-| Role | Username | Department | Notes |
-|---|---|---|---|
-| **Superuser** | `admin` | CSE | System Administrator |
-| **HOD** | `hod_cse` | CSE | Department Head |
-| **Mentor** | `mentor_cse` | CSE | Assigned to student1 & student2 |
-| **Class Teacher** | `ct_cse` | CSE | Assigned to student1 & student2 |
-| **Student 1** | `student1` | CSE | 88% Attendance |
-| **Student 2** | `student2` | CSE | 72% Attendance (Low attendance alert) |
+Follow the interactive prompts to set your administrator username and password.
 
 ### 8. Run the Development Server
 ```bash
@@ -181,3 +172,4 @@ System check identified no issues (0 silenced).
 - **Role & Object Access Control:** Reviewers cannot inspect or act on leaves outside their assigned purview.
 - **Strict Concurrency:** `select_for_update()` eliminates race conditions in concurrent review approvals.
 - **Private Storage:** Proof attachments are gated behind authenticated Django streaming responses.
+
