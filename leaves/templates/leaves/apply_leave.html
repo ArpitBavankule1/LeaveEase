@@ -1,0 +1,137 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Apply for Leave – LeaveEase{% endblock %}
+{% block page_title %}Apply for Leave{% endblock %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'leaves:my_applications' %}">My Applications</a></li>
+<li><a href="{% url 'leaves:apply_leave' %}" class="active">Apply for Leave</a></li>
+<li><a href="{% url 'core:academic_calendar' %}">Academic Calendar</a></li>
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; align-items: start;">
+
+    <!-- Read-Only Student Academic Profile Card -->
+    <div class="card">
+        <h2 class="card__title">Applicant Academic Details</h2>
+        <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 16px;">
+            Automatically fetched from your registered profile.
+        </p>
+
+        <div class="form-group">
+            <label>Student Name</label>
+            <input type="text" value="{{ request.user.get_full_name|default:request.user.username }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Department</label>
+                <input type="text" value="{{ profile.department.code }} - {{ profile.department.name }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+                <label>Roll Number</label>
+                <input type="text" value="{{ profile.roll_number }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Batch</label>
+                <input type="text" value="{{ profile.batch }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+                <label>Section</label>
+                <input type="text" value="{{ profile.section }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>WhatsApp Contact</label>
+            <input type="text" value="{{ profile.whatsapp_number }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
+        </div>
+
+        <div style="border-top: 1px solid var(--color-gray-200); padding-top: 14px; margin-top: 14px;">
+            <div class="form-group" style="margin-bottom: 8px;">
+                <label style="font-size: 0.8rem; text-transform: uppercase; color: var(--color-gray-500);">Stage 1 Reviewer (Mentor)</label>
+                <p style="font-weight: 600; color: var(--color-gray-700);">
+                    {{ profile.mentor.get_full_name|default:"Not Assigned" }}
+                </p>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-size: 0.8rem; text-transform: uppercase; color: var(--color-gray-500);">Stage 2 Reviewer (Class Teacher)</label>
+                <p style="font-weight: 600; color: var(--color-gray-700);">
+                    {{ profile.class_teacher.get_full_name|default:"Not Assigned" }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leave Application Form -->
+    <div class="card">
+        <h2 class="card__title">Leave Details</h2>
+
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_leave_type">Leave Type</label>
+                    {{ form.leave_type }}
+                    {% for error in form.leave_type.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_half_day_session">Half Day Session (if applicable)</label>
+                    {{ form.half_day_session }}
+                    {% for error in form.half_day_session.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_from_date">From Date</label>
+                    {{ form.from_date }}
+                    {% for error in form.from_date.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_to_date">To Date</label>
+                    {{ form.to_date }}
+                    {% for error in form.to_date.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_reason">Reason for Leave</label>
+                {{ form.reason }}
+                {% for error in form.reason.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_proof_documents">Optional Supporting Proof Documents</label>
+                {{ form.proof_documents }}
+                <span class="helptext">{{ form.proof_documents.help_text }}</span>
+                {% for error in form.proof_documents.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            </div>
+
+            <div style="margin-top: 24px; display: flex; gap: 12px;">
+                <button type="submit" class="btn btn--primary" style="padding: 12px 28px;">
+                    Submit Application
+                </button>
+                <a href="{% url 'leaves:my_applications' %}" class="btn btn--outline" style="padding: 12px 24px;">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+{% endblock %}
