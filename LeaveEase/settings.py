@@ -46,8 +46,14 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # Project apps
+    # LeaveEase Core & Modular Apps
     'accounts.apps.AccountsConfig',
+    'students.apps.StudentsConfig',
+    'staff.apps.StaffConfig',
+    'leave_management.apps.LeaveManagementConfig',
+    'attendance.apps.AttendanceConfig',
+    'calendar_management.apps.CalendarManagementConfig',
+    'reports.apps.ReportsConfig',
     'leaves.apps.LeavesConfig',
     'core.apps.CoreConfig',
 ]

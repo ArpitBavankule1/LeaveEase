@@ -1,7 +1,7 @@
 """
 URL configuration for LeaveEase project.
 
-Routes top-level URLs to the appropriate app.
+Routes top-level URLs to each modular application.
 """
 
 from django.contrib import admin
@@ -9,7 +9,17 @@ from django.urls import include, path
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    # Modular Applications
     path('accounts/', include('accounts.urls')),
+    path('students/', include('students.urls')),
+    path('staff/', include('staff.urls')),
+    path('leave-management/', include('leave_management.urls')),
+    path('attendance/', include('attendance.urls')),
+    path('calendar/', include('calendar_management.urls')),
+    path('reports/', include('reports.urls')),
+
+    # Workflow & Core routes
     path('leaves/', include('leaves.urls')),
     path('', include('core.urls')),
 ]
