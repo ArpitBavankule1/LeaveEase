@@ -1,0 +1,92 @@
+{% extends "staff/mentor/base_mentor.html" %}
+
+{% block title %}Pending Requests (Stage 1: Mentor) – LeaveEase{% endblock %}
+{% block page_title %}Pending Leave Requests{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 class="card__title" style="margin-bottom: 4px;">{{ page_heading }}</h3>
+            <p style="font-size: 0.85rem; color: var(--color-gray-500); margin: 0;">
+                Showing leave requests submitted by students assigned to your mentorship that await your Stage 1 decision.
+            </p>
+        </div>
+        <span class="badge badge--pending" style="font-size: 0.9rem; padding: 6px 14px;">
+            {{ total_count }} Pending Review(s)
+        </span>
+    </div>
+
+    {% if applications %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>App ID</th>
+                    <th>Student Name</th>
+                    <th>Roll No</th>
+                    <th>Sec</th>
+                    <th>Leave Type</th>
+                    <th>From Date</th>
+                    <th>To Date</th>
+                    <th>Reason</th>
+                    <th>Document Availability</th>
+                    <th>Submission Date</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in applications %}
+                <tr>
+                    <td><strong>#{{ leave.id }}</strong></td>
+                    <td>
+                        <span style="font-weight: 600;">{{ leave.student.user.get_full_name }}</span>
+                    </td>
+                    <td><code>{{ leave.student.roll_number }}</code></td>
+                    <td>{{ leave.student.section }}</td>
+                    <td>
+                        {{ leave.get_leave_type_display }}
+                        {% if leave.leave_type == 'HALF_DAY' %}
+                            <br><small style="color: var(--color-gray-500);">{{ leave.get_half_day_session_display }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ leave.from_date|date:"d M Y" }}</td>
+                    <td>{{ leave.to_date|date:"d M Y" }}</td>
+                    <td style="max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ leave.reason }}">
+                        {{ leave.reason|truncatewords:6 }}
+                    </td>
+                    <td>
+                        {% if leave.documents.exists %}
+                            <span style="color: var(--color-success); font-weight: 600;">
+                                &#128206; Yes ({{ leave.documents.count }})
+                            </span>
+                        {% else %}
+                            <span style="color: var(--color-gray-500);">None</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ leave.created_at|date:"d M Y, h:i A" }}</td>
+                    <td>
+                        <span class="badge badge--pending">Pending Mentor</span>
+                    </td>
+                    <td>
+                        <a href="{% url 'staff:mentor_application_detail' leave.pk %}" class="btn btn--primary btn--sm">
+                            View Details
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state__icon">&#10003;</div>
+        <p class="empty-state__text">No pending leave requests found for your assigned students.</p>
+        <div style="margin-top: 14px;">
+            <a href="{% url 'staff:mentor_overview' %}" class="btn btn--outline btn--sm">&larr; Return to Overview</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

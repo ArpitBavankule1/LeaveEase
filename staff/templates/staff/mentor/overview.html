@@ -1,0 +1,112 @@
+{% extends "staff/mentor/base_mentor.html" %}
+
+{% block title %}Mentor Dashboard – LeaveEase{% endblock %}
+{% block page_title %}Mentor Dashboard{% endblock %}
+
+{% block content %}
+<!-- Faculty Header Banner -->
+<div class="card" style="border-left: 4px solid var(--color-primary); margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 4px;">
+                Welcome, {{ request.user.get_full_name|default:request.user.username }}!
+            </h2>
+            <p style="color: var(--color-gray-700); font-size: 0.95rem;">
+                <strong>Designation:</strong> {{ staff_profile.designation|default:"Faculty Mentor" }} &nbsp;|&nbsp;
+                <strong>Department:</strong> {{ staff_profile.department.name|default:"MCA" }} ({{ staff_profile.department.code|default:"MCA" }}) &nbsp;|&nbsp;
+                <strong>Staff ID:</strong> {{ staff_profile.staff_id|default:"N/A" }}
+            </p>
+        </div>
+        <div>
+            <a href="{% url 'staff:mentor_pending' %}" class="btn btn--primary">
+                Review Pending Requests ({{ pending_count }})
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Metrics Grid -->
+<div class="stats-grid">
+    <div class="stat-card stat-card--warning">
+        <div class="stat-card__value">{{ pending_count }}</div>
+        <div class="stat-card__label">Pending Stage 1 Reviews</div>
+    </div>
+    <div class="stat-card stat-card--success">
+        <div class="stat-card__value">{{ approved_count }}</div>
+        <div class="stat-card__label">Approved Requests</div>
+    </div>
+    <div class="stat-card stat-card--danger">
+        <div class="stat-card__value">{{ rejected_count }}</div>
+        <div class="stat-card__label">Rejected Requests</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-card__value">{{ students_count }}</div>
+        <div class="stat-card__label">Assigned Mentored Students</div>
+    </div>
+</div>
+
+<!-- Recent Pending Requests -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 class="card__title" style="margin-bottom: 2px;">Awaiting Your Mentor Review</h3>
+            <span style="font-size: 0.85rem; color: var(--color-gray-500);">
+                Applications submitted by students under your mentorship that require Stage 1 verification.
+            </span>
+        </div>
+        <a href="{% url 'staff:mentor_pending' %}" class="btn btn--outline btn--sm">
+            View All Pending ({{ pending_count }})
+        </a>
+    </div>
+
+    {% if recent_pending %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>App #</th>
+                    <th>Student Name</th>
+                    <th>Roll No</th>
+                    <th>Sec</th>
+                    <th>Dates</th>
+                    <th>Type</th>
+                    <th>Docs</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in recent_pending %}
+                <tr>
+                    <td><strong>#{{ leave.id }}</strong></td>
+                    <td>{{ leave.student.user.get_full_name }}</td>
+                    <td><code>{{ leave.student.roll_number }}</code></td>
+                    <td>{{ leave.student.section }}</td>
+                    <td>{{ leave.from_date|date:"d M" }} – {{ leave.to_date|date:"d M Y" }}</td>
+                    <td>{{ leave.get_leave_type_display }}</td>
+                    <td>
+                        {% if leave.documents.exists %}
+                            <span style="color: var(--color-success); font-weight: 600;">&#128206; {{ leave.documents.count }}</span>
+                        {% else %}
+                            <span style="color: var(--color-gray-500);">None</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge--pending">Pending Mentor</span></td>
+                    <td>
+                        <a href="{% url 'staff:mentor_application_detail' leave.pk %}" class="btn btn--primary btn--sm">
+                            Review &amp; Decide
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state__icon">&#10003;</div>
+        <p class="empty-state__text">All caught up! There are no pending leave requests from your assigned students at this time.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

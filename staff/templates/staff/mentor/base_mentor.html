@@ -1,0 +1,10 @@
+{% extends "dashboard_base.html" %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'staff:mentor_overview' %}" class="{% if active_section == 'overview' %}active{% endif %}">Overview</a></li>
+<li><a href="{% url 'staff:mentor_pending' %}" class="{% if active_section == 'pending' %}active{% endif %}">Pending Requests</a></li>
+<li><a href="{% url 'staff:mentor_approved' %}" class="{% if active_section == 'approved' %}active{% endif %}">Approved Requests</a></li>
+<li><a href="{% url 'staff:mentor_rejected' %}" class="{% if active_section == 'rejected' %}active{% endif %}">Rejected Requests</a></li>
+<li><a href="{% url 'staff:mentor_students' %}" class="{% if active_section == 'students' %}active{% endif %}">Student Profiles</a></li>
+<li><a href="{% url 'accounts:profile' %}" class="{% if active_section == 'profile' %}active{% endif %}">My Profile</a></li>
+{% endblock %}

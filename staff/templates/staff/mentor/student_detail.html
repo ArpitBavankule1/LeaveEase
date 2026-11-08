@@ -1,0 +1,154 @@
+{% extends "staff/mentor/base_mentor.html" %}
+
+{% block title %}{{ student_profile.user.get_full_name }} Profile – LeaveEase{% endblock %}
+{% block page_title %}Student Academic Profile{% endblock %}
+
+{% block content %}
+<!-- Back button -->
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'staff:mentor_students' %}" class="btn btn--outline btn--sm">&larr; Back to Student Profiles</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; margin-bottom: 24px;">
+
+    <!-- Left: Academic Details -->
+    <div class="card">
+        <h3 class="card__title">Academic Information</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Student Full Name</label>
+                <p style="font-weight: 700; font-size: 1.1rem; color: var(--color-gray-900);">
+                    {{ student_profile.user.get_full_name }}
+                </p>
+            </div>
+            <div class="form-group">
+                <label>Institutional Roll Number</label>
+                <p style="font-weight: 700; font-size: 1.1rem;">
+                    <code>{{ student_profile.roll_number }}</code>
+                </p>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Department</label>
+                <p>{{ student_profile.department.name }} ({{ student_profile.department.code }})</p>
+            </div>
+            <div class="form-group">
+                <label>Batch &amp; Class Section</label>
+                <p>{{ student_profile.batch }} – Section {{ student_profile.section }}</p>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>WhatsApp Contact</label>
+                <p>{{ student_profile.whatsapp_number }}</p>
+            </div>
+            <div class="form-group">
+                <label>Institutional Email</label>
+                <p>{{ student_profile.user.email }}</p>
+            </div>
+        </div>
+
+        <div style="border-top: 1px solid var(--color-gray-200); padding-top: 14px; margin-top: 10px;">
+            <div class="form-row">
+                <div class="form-group">
+                    <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600;">Assigned Mentor (You)</label>
+                    <p style="font-weight: 600;">{{ student_profile.mentor.get_full_name }}</p>
+                </div>
+                <div class="form-group">
+                    <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600;">Assigned Class Teacher</label>
+                    <p style="font-weight: 600;">{{ student_profile.class_teacher.get_full_name|default:"Not Assigned" }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Attendance Summary -->
+    <div class="card">
+        <h3 class="card__title">Attendance Record</h3>
+        {% if attendance %}
+            <div style="display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px;">
+                <span style="font-size: 2.5rem; font-weight: 800; color: {% if attendance.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                    {{ attendance.percentage }}%
+                </span>
+                <span style="color: var(--color-gray-500); font-size: 0.95rem;">
+                    ({{ attendance.attended_classes }}/{{ attendance.total_classes }} classes)
+                </span>
+            </div>
+
+            {% if attendance.is_low_attendance %}
+                <div style="background: var(--color-danger-light); color: var(--color-danger); padding: 12px 14px; border-radius: var(--border-radius); font-size: 0.85rem; font-weight: 600;">
+                    &#9888; Low Attendance Alert: Student attendance is below 75%. Exercise discretion when granting leave.
+                </div>
+            {% else %}
+                <div style="background: var(--color-success-light); color: var(--color-success); padding: 12px 14px; border-radius: var(--border-radius); font-size: 0.85rem; font-weight: 600;">
+                    &#10003; Student maintains regular attendance above the 75% threshold.
+                </div>
+            {% endif %}
+        {% else %}
+            <p style="color: var(--color-gray-500);">No attendance record tracked for this student.</p>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Student's Leave Applications History -->
+<div class="card">
+    <h3 class="card__title">Leave Application History ({{ applications.count }} Total)</h3>
+
+    {% if applications %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>App ID</th>
+                    <th>Type</th>
+                    <th>Dates</th>
+                    <th>Days</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Applied On</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in applications %}
+                <tr>
+                    <td><strong>#{{ leave.id }}</strong></td>
+                    <td>{{ leave.get_leave_type_display }}</td>
+                    <td>{{ leave.from_date|date:"d M" }} – {{ leave.to_date|date:"d M Y" }}</td>
+                    <td>{{ leave.total_days }} day(s)</td>
+                    <td style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        {{ leave.reason|truncatewords:8 }}
+                    </td>
+                    <td>
+                        {% if leave.status == 'APPROVED' %}
+                            <span class="badge badge--approved">Approved</span>
+                        {% elif leave.status == 'REJECTED' %}
+                            <span class="badge badge--rejected">Rejected ({{ leave.get_rejection_stage_display }})</span>
+                        {% elif leave.status == 'PENDING_MENTOR' %}
+                            <span class="badge badge--pending">Pending Mentor</span>
+                        {% elif leave.status == 'PENDING_TEACHER' %}
+                            <span class="badge badge--pending">Pending Class Teacher</span>
+                        {% elif leave.status == 'PENDING_HOD' %}
+                            <span class="badge badge--pending">Pending HOD</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ leave.created_at|date:"d M Y" }}</td>
+                    <td>
+                        <a href="{% url 'staff:mentor_application_detail' leave.pk %}" class="btn btn--outline btn--sm">
+                            Inspect
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color: var(--color-gray-500); padding: 12px 0;">This student has not submitted any leave applications.</p>
+    {% endif %}
+</div>
+{% endblock %}

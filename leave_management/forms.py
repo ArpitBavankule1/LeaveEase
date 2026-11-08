@@ -121,3 +121,4 @@ class LeaveApplicationForm(forms.ModelForm):
                 )
 
         return cleaned_data
+

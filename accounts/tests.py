@@ -312,7 +312,7 @@ class AuthenticationAndRoleTests(TestCase):
             'password': 'Password@123',
         }, follow=True)
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'accounts/dashboard_mentor.html')
+        self.assertTemplateUsed(response, 'staff/mentor/overview.html')
         self.assertEqual(response.context['user'].role, User.Role.MENTOR)
 
     def test_class_teacher_login_and_redirect(self):

@@ -1,0 +1,345 @@
+{% extends "staff/mentor/base_mentor.html" %}
+
+{% block title %}Review Leave Application #{{ application.id }} – LeaveEase{% endblock %}
+{% block page_title %}Application #{{ application.id }} Review &amp; Decision{% endblock %}
+
+{% block content %}
+<!-- Top Header Card -->
+<div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; border-left: 4px solid var(--color-primary); margin-bottom: 24px;">
+    <div>
+        <h2 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 4px;">
+            Leave Application #{{ application.id }}
+        </h2>
+        <span style="font-size: 0.85rem; color: var(--color-gray-500);">
+            Submitted on {{ application.created_at|date:"d M Y, h:i A" }}
+        </span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px;">
+        {% if application.status == 'APPROVED' %}
+            <span class="badge badge--approved" style="font-size: 0.95rem; padding: 6px 14px;">Approved (Final)</span>
+        {% elif application.status == 'REJECTED' %}
+            <span class="badge badge--rejected" style="font-size: 0.95rem; padding: 6px 14px;">
+                Rejected ({{ application.get_rejection_stage_display }})
+            </span>
+        {% elif application.status == 'PENDING_MENTOR' %}
+            <span class="badge badge--pending" style="font-size: 0.95rem; padding: 6px 14px;">Stage 1: Awaiting Your Review</span>
+        {% elif application.status == 'PENDING_TEACHER' %}
+            <span class="badge badge--pending" style="font-size: 0.95rem; padding: 6px 14px;">Stage 2: Pending Class Teacher</span>
+        {% elif application.status == 'PENDING_HOD' %}
+            <span class="badge badge--pending" style="font-size: 0.95rem; padding: 6px 14px;">Stage 3: Pending HOD</span>
+        {% endif %}
+        <a href="{% url 'staff:mentor_pending' %}" class="btn btn--outline btn--sm">&larr; Back to Pending</a>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; align-items: start; margin-bottom: 24px;">
+
+    <!-- Left Column: Student Profile & Leave Details -->
+    <div>
+        <!-- Student Academic Profile Card -->
+        <div class="card" style="margin-bottom: 24px;">
+            <h3 class="card__title">Applicant Student Profile</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <p style="font-weight: 700; font-size: 1.05rem; color: var(--color-gray-900);">
+                        {{ student.user.get_full_name }}
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label>Roll Number</label>
+                    <p style="font-weight: 700; font-size: 1.05rem;">
+                        <code>{{ student.roll_number }}</code>
+                    </p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Department</label>
+                    <p>{{ student.department.name }} ({{ student.department.code }})</p>
+                </div>
+                <div class="form-group">
+                    <label>Batch &amp; Class Section</label>
+                    <p>{{ student.batch }} – Section {{ student.section }}</p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>WhatsApp Contact</label>
+                    <p>{{ student.whatsapp_number }}</p>
+                </div>
+                <div class="form-group">
+                    <label>Assigned Class Teacher</label>
+                    <p>{{ student.class_teacher.get_full_name|default:"Not Assigned" }}</p>
+                </div>
+            </div>
+
+            <!-- Attendance Mini Indicator -->
+            <div style="border-top: 1px solid var(--color-gray-200); padding-top: 12px; margin-top: 10px;">
+                <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600;">
+                    Attendance Standing
+                </label>
+                <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 4px;">
+                    {% if attendance %}
+                        <span style="font-size: 1.3rem; font-weight: 800; color: {% if attendance.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                            {{ attendance.percentage }}%
+                        </span>
+                        <span style="color: var(--color-gray-500); font-size: 0.85rem;">
+                            ({{ attendance.attended_classes }}/{{ attendance.total_classes }} classes attended)
+                        </span>
+                        {% if attendance.is_low_attendance %}
+                            <span style="background: var(--color-danger-light); color: var(--color-danger); padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;">
+                                Low Attendance
+                            </span>
+                        {% endif %}
+                    {% else %}
+                        <span style="color: var(--color-gray-500);">No attendance record available</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Leave Details Card -->
+        <div class="card">
+            <h3 class="card__title">Leave Application Information</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Leave Type</label>
+                    <p style="font-weight: 600;">
+                        {{ application.get_leave_type_display }}
+                        {% if application.leave_type == 'HALF_DAY' %}
+                            ({{ application.get_half_day_session_display }})
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label>Total Duration</label>
+                    <p style="font-weight: 600;">{{ application.total_days }} day(s)</p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Commencement (From Date)</label>
+                    <p style="font-weight: 600;">{{ application.from_date|date:"l, d F Y" }}</p>
+                </div>
+                <div class="form-group">
+                    <label>Conclusion (To Date)</label>
+                    <p style="font-weight: 600;">{{ application.to_date|date:"l, d F Y" }}</p>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Reason for Leave Request</label>
+                <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 12px 14px; white-space: pre-line; color: var(--color-gray-900);">
+                    {{ application.reason }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Proof Documents & Decision Action Card -->
+    <div>
+        <!-- Attached Proof Documents -->
+        <div class="card" style="margin-bottom: 24px;">
+            <h3 class="card__title">Attached Proof Documents</h3>
+            <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 14px;">
+                Files uploaded by student ({{ documents.count }} attached).
+            </p>
+
+            {% if documents %}
+            <ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px;">
+                {% for doc in documents %}
+                <li style="border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; background: var(--color-gray-50);">
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.9rem; word-break: break-all;">
+                            &#128196; {{ doc.file_name|default:"Document" }}
+                        </div>
+                        <small style="color: var(--color-gray-500);">
+                            {{ doc.file_size|filesizeformat }} &nbsp;|&nbsp; {{ doc.created_at|date:"d M Y" }}
+                        </small>
+                    </div>
+                    <div>
+                        <a href="{% url 'staff:download_document' doc.pk %}" target="_blank" class="btn btn--outline btn--sm">
+                            View / Download
+                        </a>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div style="padding: 14px; background: var(--color-gray-50); border-radius: var(--border-radius); text-align: center; color: var(--color-gray-500); font-size: 0.9rem;">
+                No proof documents were attached to this request.
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Stage 1 Decision Card (Active Review or Recorded Decision) -->
+        <div class="card">
+            <h3 class="card__title">Stage 1: Mentor Decision</h3>
+
+            {% if is_pending_mentor %}
+                <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 16px;">
+                    Review the student request above and record your official Stage 1 decision.
+                </p>
+
+                {% if form.errors %}
+                <div style="background: var(--color-danger-light); color: var(--color-danger); padding: 10px 14px; border-radius: var(--border-radius); margin-bottom: 16px; font-size: 0.85rem;">
+                    {% for field, errors in form.errors.items %}
+                        {% for error in errors %}
+                            <div>{{ error }}</div>
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="form-group">
+                        <label for="id_remark">Mentor Remarks</label>
+                        {{ form.remark }}
+                        <small style="color: var(--color-gray-500); font-size: 0.8rem; display: block; margin-top: 4px;">
+                            Optional when approving; <strong>mandatory</strong> when rejecting.
+                        </small>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px;">
+                        <button type="submit" name="decision" value="APPROVED" class="btn btn--primary" style="background: var(--color-success); border-color: var(--color-success); padding: 12px;">
+                            &#10003; Approve Leave
+                        </button>
+                        <button type="submit" name="decision" value="REJECTED" class="btn btn--primary" style="background: var(--color-danger); border-color: var(--color-danger); padding: 12px;">
+                            &#10007; Reject Leave
+                        </button>
+                    </div>
+
+                    <p style="font-size: 0.8rem; color: var(--color-gray-500); margin-top: 14px; line-height: 1.4;">
+                        &#9432; <strong>Workflow Progression:</strong> Approving forwards this request to the student's assigned <strong>Class Teacher</strong> (Stage 2). Rejecting halts the workflow immediately and logs the decision.
+                    </p>
+                </form>
+
+            {% else %}
+                <!-- Already Reviewed Notice -->
+                {% if mentor_approval %}
+                    <div style="border-left: 4px solid {% if mentor_approval.decision == 'APPROVED' %}var(--color-success){% else %}var(--color-danger){% endif %}; padding-left: 12px; margin-bottom: 14px;">
+                        <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600;">
+                            Your Recorded Decision
+                        </span>
+                        <h4 style="font-size: 1.1rem; font-weight: 700; color: {% if mentor_approval.decision == 'APPROVED' %}var(--color-success){% else %}var(--color-danger){% endif %}; margin: 2px 0;">
+                            {{ mentor_approval.get_decision_display }} by You
+                        </h4>
+                        <small style="color: var(--color-gray-500);">
+                            Decided on {{ mentor_approval.decision_date|date:"d M Y, h:i A" }}
+                        </small>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Your Official Remarks</label>
+                        <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 10px 12px; font-size: 0.9rem; color: var(--color-gray-900);">
+                            {{ mentor_approval.remark|default:"No remarks entered." }}
+                        </div>
+                    </div>
+                {% else %}
+                    <p style="color: var(--color-gray-500);">This application is not pending Mentor review.</p>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+<!-- Full Sequential Workflow Audit Trail -->
+<div class="card">
+    <h3 class="card__title">Complete Approval Workflow Status</h3>
+    <div class="timeline" style="margin-top: 14px;">
+        <!-- Stage 0: Submitted -->
+        <div class="timeline__item">
+            <div class="timeline__dot timeline__dot--approved"></div>
+            <div class="timeline__title">Application Submitted by Student</div>
+            <div class="timeline__meta">
+                Date: {{ application.created_at|date:"d M Y, h:i A" }} &nbsp;|&nbsp;
+                Student: {{ student.user.get_full_name }}
+            </div>
+        </div>
+
+        <!-- Stage 1: Mentor -->
+        <div class="timeline__item">
+            {% if mentor_approval %}
+                <div class="timeline__dot {% if mentor_approval.decision == 'APPROVED' %}timeline__dot--approved{% else %}timeline__dot--rejected{% endif %}"></div>
+                <div class="timeline__title" style="color: {% if mentor_approval.decision == 'APPROVED' %}var(--color-success){% else %}var(--color-danger){% endif %};">
+                    Stage 1: {{ mentor_approval.get_decision_display }} by Mentor ({{ mentor_approval.authority.get_full_name }})
+                </div>
+                <div class="timeline__meta">
+                    Timestamp: {{ mentor_approval.decision_date|date:"d M Y, h:i A" }}
+                </div>
+                <div class="timeline__remarks">
+                    <strong>Remarks:</strong> {{ mentor_approval.remark|default:"No remarks entered." }}
+                </div>
+            {% else %}
+                <div class="timeline__dot timeline__dot--pending"></div>
+                <div class="timeline__title" style="color: var(--color-warning);">
+                    Stage 1: Awaiting Mentor Review
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Stage 2: Class Teacher -->
+        <div class="timeline__item">
+            {% with teacher_app=approvals.1 %}
+                {% if teacher_app %}
+                    <div class="timeline__dot {% if teacher_app.decision == 'APPROVED' %}timeline__dot--approved{% else %}timeline__dot--rejected{% endif %}"></div>
+                    <div class="timeline__title" style="color: {% if teacher_app.decision == 'APPROVED' %}var(--color-success){% else %}var(--color-danger){% endif %};">
+                        Stage 2: {{ teacher_app.get_decision_display }} by Class Teacher ({{ teacher_app.authority.get_full_name }})
+                    </div>
+                    <div class="timeline__meta">
+                        Timestamp: {{ teacher_app.decision_date|date:"d M Y, h:i A" }}
+                    </div>
+                    <div class="timeline__remarks">
+                        <strong>Remarks:</strong> {{ teacher_app.remark|default:"No remarks entered." }}
+                    </div>
+                {% elif application.status == 'PENDING_TEACHER' %}
+                    <div class="timeline__dot timeline__dot--pending"></div>
+                    <div class="timeline__title" style="color: var(--color-warning);">
+                        Stage 2: Awaiting Class Teacher Review
+                    </div>
+                {% else %}
+                    <div class="timeline__dot"></div>
+                    <div class="timeline__title" style="color: var(--color-gray-500);">
+                        Stage 2: Class Teacher Review
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <!-- Stage 3: HOD -->
+        <div class="timeline__item" style="padding-bottom: 0;">
+            {% with hod_app=approvals.2 %}
+                {% if hod_app %}
+                    <div class="timeline__dot {% if hod_app.decision == 'APPROVED' %}timeline__dot--approved{% else %}timeline__dot--rejected{% endif %}"></div>
+                    <div class="timeline__title" style="color: {% if hod_app.decision == 'APPROVED' %}var(--color-success){% else %}var(--color-danger){% endif %};">
+                        Stage 3: {{ hod_app.get_decision_display }} by HOD ({{ hod_app.authority.get_full_name }})
+                    </div>
+                    <div class="timeline__meta">
+                        Timestamp: {{ hod_app.decision_date|date:"d M Y, h:i A" }}
+                    </div>
+                    <div class="timeline__remarks">
+                        <strong>Remarks:</strong> {{ hod_app.remark|default:"No remarks entered." }}
+                    </div>
+                {% elif application.status == 'PENDING_HOD' %}
+                    <div class="timeline__dot timeline__dot--pending"></div>
+                    <div class="timeline__title" style="color: var(--color-warning);">
+                        Stage 3: Awaiting HOD Final Approval
+                    </div>
+                {% else %}
+                    <div class="timeline__dot"></div>
+                    <div class="timeline__title" style="color: var(--color-gray-500);">
+                        Stage 3: HOD Final Approval
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+    </div>
+</div>
+{% endblock %}
