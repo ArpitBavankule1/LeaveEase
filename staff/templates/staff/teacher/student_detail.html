@@ -1,0 +1,142 @@
+{% extends "staff/teacher/base_teacher.html" %}
+
+{% block title %}{{ student_profile.user.get_full_name }} – Student Profile{% endblock %}
+{% block page_title %}Student Academic Profile{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'staff:teacher_students' %}" class="btn btn--outline btn--sm">&larr; Back to Class Roster</a>
+</div>
+
+<!-- Low Attendance Alert if < 75% -->
+{% if attendance and attendance.is_low_attendance %}
+<div class="alert alert--danger" style="margin-bottom: 20px;">
+    <strong>&#9888; Low Attendance Warning:</strong>
+    This student currently holds an attendance record of <strong>{{ attendance.percentage }}%</strong>
+    ({{ attendance.attended_classes }}/{{ attendance.total_classes }} classes attended),
+    which is below the mandatory institutional requirement of 75%.
+</div>
+{% endif %}
+
+<div class="profile-layout">
+    <!-- Academic Profile Card -->
+    <div class="card profile-card">
+        <div class="profile-card__avatar">
+            {{ student_profile.user.first_name|first }}{{ student_profile.user.last_name|first }}
+        </div>
+        <h3 class="profile-card__name">{{ student_profile.user.get_full_name }}</h3>
+        <p class="profile-card__role">Enrolled Student &bull; Section {{ student_profile.section }}</p>
+
+        <div style="text-align: left; margin-top: 20px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
+            <div class="form-group">
+                <label>Institutional Roll Number</label>
+                <p><code>{{ student_profile.roll_number }}</code></p>
+            </div>
+            <div class="form-group">
+                <label>Department & Batch</label>
+                <p>{{ student_profile.department.name }} ({{ student_profile.department.code }}) &bull; {{ student_profile.batch }}</p>
+            </div>
+            <div class="form-group">
+                <label>Official Email</label>
+                <p>{{ student_profile.user.email }}</p>
+            </div>
+            <div class="form-group">
+                <label>WhatsApp Contact</label>
+                <p>{{ student_profile.whatsapp_number }}</p>
+            </div>
+            <div class="form-group">
+                <label>Assigned Mentor</label>
+                <p>{{ student_profile.mentor.get_full_name|default:"Not Assigned" }}</p>
+            </div>
+            <div class="form-group">
+                <label>Class Teacher (You)</label>
+                <p>{{ student_profile.class_teacher.get_full_name }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attendance & Leave History Column -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <!-- Attendance Stats Card -->
+        <div class="card">
+            <h3 class="card__title">Attendance Record</h3>
+            {% if attendance %}
+            <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-top: 14px;">
+                <div class="stat-card">
+                    <div class="stat-card__value" style="font-size: 1.6rem;">{{ attendance.total_classes }}</div>
+                    <div class="stat-card__label">Total Conducted</div>
+                </div>
+                <div class="stat-card stat-card--success">
+                    <div class="stat-card__value" style="font-size: 1.6rem;">{{ attendance.attended_classes }}</div>
+                    <div class="stat-card__label">Attended</div>
+                </div>
+                <div class="stat-card {% if attendance.is_low_attendance %}stat-card--danger{% else %}stat-card--success{% endif %}">
+                    <div class="stat-card__value" style="font-size: 1.6rem;">{{ attendance.percentage }}%</div>
+                    <div class="stat-card__label">Current Percentage</div>
+                </div>
+            </div>
+            {% else %}
+            <p style="color: var(--color-gray-500); margin-top: 10px;">No attendance records have been initialized for this student.</p>
+            {% endif %}
+        </div>
+
+        <!-- Student Leave Applications History -->
+        <div class="card">
+            <h3 class="card__title">Student Leave History ({{ applications.count }})</h3>
+            {% if applications %}
+            <div class="table-wrapper" style="margin-top: 14px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>App ID</th>
+                            <th>Type</th>
+                            <th>Dates</th>
+                            <th>Duration</th>
+                            <th>Status</th>
+                            <th>Reason Summary</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for app in applications %}
+                        <tr>
+                            <td><strong>#{{ app.id }}</strong></td>
+                            <td>{{ app.get_leave_type_display }}</td>
+                            <td>{{ app.from_date|date:"d M" }} &ndash; {{ app.to_date|date:"d M Y" }}</td>
+                            <td>{{ app.total_days }} day(s)</td>
+                            <td>
+                                {% if app.status == 'APPROVED' %}
+                                    <span class="badge badge--approved">Approved</span>
+                                {% elif app.status == 'REJECTED' %}
+                                    <span class="badge badge--rejected">Rejected</span>
+                                {% elif app.status == 'PENDING_TEACHER' %}
+                                    <span class="badge badge--pending">Pending Your Review</span>
+                                {% else %}
+                                    <span class="badge">{{ app.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td style="max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ app.reason }}">
+                                {{ app.reason|truncatewords:4 }}
+                            </td>
+                            <td>
+                                {% if app.status == 'PENDING_MENTOR' %}
+                                    <span style="font-size: 0.8rem; color: var(--color-gray-500);">Awaiting Mentor</span>
+                                {% else %}
+                                    <a href="{% url 'staff:teacher_application_detail' app.pk %}" class="btn btn--outline btn--sm">
+                                        View
+                                    </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="color: var(--color-gray-500); margin-top: 10px;">This student has not submitted any leave applications.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

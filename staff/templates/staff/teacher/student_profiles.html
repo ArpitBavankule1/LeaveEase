@@ -1,0 +1,87 @@
+{% extends "staff/teacher/base_teacher.html" %}
+
+{% block title %}Class Student Profiles – LeaveEase{% endblock %}
+{% block page_title %}Class Student Profiles{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 class="card__title" style="margin-bottom: 4px;">{{ page_heading }}</h3>
+            <p style="font-size: 0.85rem; color: var(--color-gray-500); margin: 0;">
+                Complete academic roster of students enrolled in your assigned class and section.
+            </p>
+        </div>
+        <span class="badge" style="font-size: 0.9rem; padding: 6px 14px; background: var(--color-primary-light); color: var(--color-primary);">
+            {{ total_count }} Enrolled Student(s)
+        </span>
+    </div>
+
+    {% if students %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Roll No</th>
+                    <th>Student Name</th>
+                    <th>Department</th>
+                    <th>Batch</th>
+                    <th>Section</th>
+                    <th>Assigned Mentor</th>
+                    <th>WhatsApp Number</th>
+                    <th>Attendance %</th>
+                    <th>Leave History</th>
+                    <th>Profile Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for student in students %}
+                <tr>
+                    <td><code>{{ student.roll_number }}</code></td>
+                    <td>
+                        <strong style="color: var(--color-gray-900);">{{ student.user.get_full_name }}</strong>
+                        <br><small style="color: var(--color-gray-500);">{{ student.user.email }}</small>
+                    </td>
+                    <td>{{ student.department.code }}</td>
+                    <td>{{ student.batch }}</td>
+                    <td><span style="font-weight: 700;">{{ student.section }}</span></td>
+                    <td>{{ student.mentor.get_full_name|default:"Not Assigned" }}</td>
+                    <td>{{ student.whatsapp_number }}</td>
+                    <td>
+                        {% if student.attendance_record %}
+                            <span style="font-weight: 700; color: {% if student.attendance_record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                                {{ student.attendance_record.percentage }}%
+                            </span>
+                            {% if student.attendance_record.is_low_attendance %}
+                                <span style="background: var(--color-danger-light); color: var(--color-danger); font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: 600; display: inline-block;">
+                                    &lt;75%
+                                </span>
+                            {% endif %}
+                        {% else %}
+                            <span style="color: var(--color-gray-500);">N/A</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span style="font-size: 0.85rem; color: var(--color-gray-700);">
+                            {{ student.leave_applications.count }} application(s)
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{% url 'staff:teacher_student_detail' student.pk %}" class="btn btn--outline btn--sm">
+                            View Profile
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state__icon">&#128101;</div>
+        <p class="empty-state__text">No students currently assigned to your class section.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

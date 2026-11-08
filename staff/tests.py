@@ -378,3 +378,384 @@ class MentorDashboardTests(TestCase):
         # Verify only 1 approval record exists
         self.assertEqual(Approval.objects.filter(application=self.leave_a).count(), 1)
 
+
+@override_settings(DATABASES=TEST_DATABASES)
+class ClassTeacherDashboardTests(TestCase):
+    """
+    Exhaustive tests for the LeaveEase Class Teacher Dashboard:
+    1. Scope: Class Teacher sees only applications assigned to them AND approved by the Mentor.
+    2. Guard: Never permit Class Teacher to approve/access an application still pending Mentor approval.
+    3. Sections: Overview, Pending, Approved, Rejected, Student Profiles.
+    4. Review Interface: Student profile, original application, attached proof documents,
+       Mentor's decision, Mentor's remarks, submission date, status.
+    5. Approval flow: records Teacher identity/decision/date/remark, updates status to PENDING_HOD,
+       forwards to HOD dashboard.
+    6. Rejection flow: mandatory remarks, updates status to REJECTED, sets rejection_stage='CLASS_TEACHER',
+       stops workflow, notifies student.
+    7. Security: blocks cross-teacher access, blocks student/mentor unauthorized access,
+       blocks duplicate decisions.
+    """
+
+    def setUp(self):
+        self.dept = Department.objects.create(name='Master of Computer Applications', code='MCA')
+
+        # 1. Mentor
+        self.mentor_user = User.objects.create_user(
+            username='mentor_user',
+            password='Password@123',
+            role=User.Role.MENTOR,
+            first_name='Prof. Mrunali',
+            last_name='Koli',
+            is_staff=True,
+        )
+        self.mentor_profile = StaffProfile.objects.create(
+            user=self.mentor_user,
+            department=self.dept,
+            designation='Assistant Professor & Mentor',
+            staff_id='MCA-MEN-01',
+        )
+
+        # 2. Class Teacher A (Section A)
+        self.teacher_a_user = User.objects.create_user(
+            username='teacher_a',
+            password='Password@123',
+            role=User.Role.CLASS_TEACHER,
+            first_name='Prof. Shivani',
+            last_name='Dhabadge',
+            is_staff=True,
+        )
+        self.teacher_a_profile = StaffProfile.objects.create(
+            user=self.teacher_a_user,
+            department=self.dept,
+            designation='Assistant Professor & Class Teacher (Sec A)',
+            staff_id='MCA-CT-01',
+        )
+
+        # 3. Class Teacher B (Section B)
+        self.teacher_b_user = User.objects.create_user(
+            username='teacher_b',
+            password='Password@123',
+            role=User.Role.CLASS_TEACHER,
+            first_name='Prof. Sanjana',
+            last_name='Pawle',
+            is_staff=True,
+        )
+        self.teacher_b_profile = StaffProfile.objects.create(
+            user=self.teacher_b_user,
+            department=self.dept,
+            designation='Assistant Professor & Class Teacher (Sec B)',
+            staff_id='MCA-CT-02',
+        )
+
+        # 4. Student A (under Teacher A)
+        self.student_a_user = User.objects.create_user(
+            username='student_a',
+            password='Password@123',
+            role=User.Role.STUDENT,
+            first_name='Aarav',
+            last_name='Sharma',
+        )
+        self.student_a_profile = StudentProfile.objects.create(
+            user=self.student_a_user,
+            department=self.dept,
+            batch='2026-2028',
+            section='A',
+            roll_number='263101',
+            whatsapp_number='+919876543210',
+            mentor=self.mentor_user,
+            class_teacher=self.teacher_a_user,
+        )
+        self.attendance_a = AttendanceRecord.objects.create(
+            student=self.student_a_profile,
+            total_classes=100,
+            attended_classes=70,  # 70% -> triggers low attendance warning < 75%
+        )
+
+        # 5. Student B (under Teacher B)
+        self.student_b_user = User.objects.create_user(
+            username='student_b',
+            password='Password@123',
+            role=User.Role.STUDENT,
+            first_name='Bhavna',
+            last_name='Patil',
+        )
+        self.student_b_profile = StudentProfile.objects.create(
+            user=self.student_b_user,
+            department=self.dept,
+            batch='2026-2028',
+            section='B',
+            roll_number='263201',
+            whatsapp_number='+919876543211',
+            mentor=self.mentor_user,
+            class_teacher=self.teacher_b_user,
+        )
+
+        today = datetime.date.today()
+
+        # Leave 1: Student A, Mentor APPROVED -> Status: PENDING_TEACHER
+        self.leave_a_approved_by_mentor = LeaveApplication.objects.create(
+            student=self.student_a_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=2),
+            to_date=today + datetime.timedelta(days=4),
+            reason='Attending cousin wedding in hometown with family.',
+            status=LeaveApplication.Status.PENDING_TEACHER,
+        )
+        self.mentor_approval_record = Approval.objects.create(
+            application=self.leave_a_approved_by_mentor,
+            level=Approval.Level.MENTOR,
+            authority=self.mentor_user,
+            decision=Approval.Decision.APPROVED,
+            remark='Student is sincere and informed well in advance. Approved.',
+        )
+        self.doc_a = LeaveDocument.objects.create(
+            application=self.leave_a_approved_by_mentor,
+            file=SimpleUploadedFile('invitation.pdf', b'%PDF-1.4 wedding card test bytes'),
+            file_name='invitation.pdf',
+            file_size=32,
+        )
+
+        # Leave 2: Student A, still PENDING_MENTOR (Not yet approved by Mentor!)
+        self.leave_a_pending_mentor = LeaveApplication.objects.create(
+            student=self.student_a_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=10),
+            to_date=today + datetime.timedelta(days=12),
+            reason='Fever and medical checkup.',
+            status=LeaveApplication.Status.PENDING_MENTOR,
+        )
+
+        # Leave 3: Student B, Mentor APPROVED -> belongs to Teacher B!
+        self.leave_b_approved_by_mentor = LeaveApplication.objects.create(
+            student=self.student_b_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=5),
+            to_date=today + datetime.timedelta(days=6),
+            reason='Sports tournament representation.',
+            status=LeaveApplication.Status.PENDING_TEACHER,
+        )
+        Approval.objects.create(
+            application=self.leave_b_approved_by_mentor,
+            level=Approval.Level.MENTOR,
+            authority=self.mentor_user,
+            decision=Approval.Decision.APPROVED,
+            remark='Selected for university tournament. Recommended.',
+        )
+
+    # --- 1. Scope & Visibility Tests ---
+
+    def test_class_teacher_sees_only_assigned_and_mentor_approved_applications(self):
+        """Class Teacher A sees only their assigned students that are APPROVED by Mentor."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.get('/staff/teacher/pending/')
+        self.assertEqual(response.status_code, 200)
+
+        # Must see Leave 1 (Student A, Mentor Approved)
+        self.assertContains(response, f'#{self.leave_a_approved_by_mentor.id}')
+        self.assertContains(response, 'Aarav Sharma')
+        self.assertContains(response, '263101')
+        self.assertContains(response, 'Student is sincere and informed well in advance.')
+
+        # Must NOT see Leave 2 (Student A, still pending mentor)
+        self.assertNotContains(response, f'#{self.leave_a_pending_mentor.id}')
+
+        # Must NOT see Leave 3 (Student B, assigned to Teacher B)
+        self.assertNotContains(response, f'#{self.leave_b_approved_by_mentor.id}')
+        self.assertNotContains(response, 'Bhavna Patil')
+
+    def test_class_teacher_overview_metrics(self):
+        """Overview metrics display correct counts for assigned students and reviews."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.get('/staff/teacher/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['pending_count'], 1)  # Only leave_a_approved_by_mentor
+        self.assertEqual(response.context['approved_count'], 0)
+        self.assertEqual(response.context['rejected_count'], 0)
+        self.assertEqual(response.context['students_count'], 1)  # student_a
+
+    # --- 2. Strict Rule: Never Permit Class Teacher to Approve Application Pending Mentor ---
+
+    def test_class_teacher_cannot_access_or_approve_application_pending_mentor(self):
+        """Direct GET or POST on an application still in PENDING_MENTOR is forbidden (403)."""
+        self.client.login(username='teacher_a', password='Password@123')
+
+        # 1. Direct GET
+        get_response = self.client.get(f'/staff/teacher/application/{self.leave_a_pending_mentor.pk}/')
+        self.assertEqual(get_response.status_code, 403)
+
+        # 2. Direct POST attempt to approve
+        post_response = self.client.post(f'/staff/teacher/application/{self.leave_a_pending_mentor.pk}/', {
+            'decision': 'APPROVED',
+            'remark': 'Attempting early approval',
+        })
+        self.assertEqual(post_response.status_code, 403)
+
+        # Verify application status remains untouched in PENDING_MENTOR
+        self.leave_a_pending_mentor.refresh_from_db()
+        self.assertEqual(self.leave_a_pending_mentor.status, LeaveApplication.Status.PENDING_MENTOR)
+        self.assertFalse(Approval.objects.filter(application=self.leave_a_pending_mentor, level=Approval.Level.CLASS_TEACHER).exists())
+
+    # --- 3. Application Detail View Content ---
+
+    def test_class_teacher_application_detail_view_content(self):
+        """Detail review screen displays student profile, original leave, proof docs, and mentor remarks."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.get(f'/staff/teacher/application/{self.leave_a_approved_by_mentor.pk}/')
+        self.assertEqual(response.status_code, 200)
+
+        # Student Profile
+        self.assertContains(response, 'Aarav Sharma')
+        self.assertContains(response, '263101')
+        self.assertContains(response, 'Section A')
+        self.assertContains(response, '+919876543210')
+        self.assertContains(response, f'{self.attendance_a.percentage}%')  # Attendance percentage
+        self.assertContains(response, 'Low Attendance Alert')  # < 75% warning
+
+        # Original Application
+        self.assertContains(response, 'Attending cousin wedding in hometown with family.')
+        self.assertContains(response, 'Full Day')
+        self.assertContains(response, '3 day(s)')
+
+        # Proof Documents
+        self.assertContains(response, 'invitation.pdf')
+        self.assertContains(response, 'View / Download')
+
+        # Mentor's Decision & Remarks
+        self.assertContains(response, 'Stage 1: Mentor Verification')
+        self.assertContains(response, 'Prof. Mrunali Koli')
+        self.assertContains(response, 'Student is sincere and informed well in advance. Approved.')
+
+        # Action Form
+        self.assertContains(response, 'Approve &amp; Forward to HOD')
+        self.assertContains(response, 'Reject Application')
+
+    # --- 4. Approval Workflow: Advances to PENDING_HOD ---
+
+    def test_class_teacher_approves_and_forwards_to_hod(self):
+        """Approving records Teacher decision and advances status to PENDING_HOD."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.post(f'/staff/teacher/application/{self.leave_a_approved_by_mentor.pk}/', {
+            'decision': 'APPROVED',
+            'remark': 'Verified with parent via phone. Recommended for HOD approval.',
+        }, follow=True)
+
+        self.assertRedirects(response, '/staff/teacher/pending/')
+        self.assertContains(response, 'forwarded to the HOD dashboard')
+
+        # Verify application status advanced to PENDING_HOD
+        self.leave_a_approved_by_mentor.refresh_from_db()
+        self.assertEqual(self.leave_a_approved_by_mentor.status, LeaveApplication.Status.PENDING_HOD)
+
+        # Verify Approval record
+        approval = Approval.objects.get(
+            application=self.leave_a_approved_by_mentor,
+            level=Approval.Level.CLASS_TEACHER,
+        )
+        self.assertEqual(approval.authority, self.teacher_a_user)
+        self.assertEqual(approval.decision, Approval.Decision.APPROVED)
+        self.assertEqual(approval.remark, 'Verified with parent via phone. Recommended for HOD approval.')
+        self.assertIsNotNone(approval.decision_date)
+
+    # --- 5. Rejection Workflow: Mandatory Remarks & Halts Workflow ---
+
+    def test_class_teacher_rejection_requires_mandatory_remarks(self):
+        """Rejecting without remarks fails form validation and leaves status unchanged."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.post(f'/staff/teacher/application/{self.leave_a_approved_by_mentor.pk}/', {
+            'decision': 'REJECTED',
+            'remark': '   ',  # Empty remarks
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Remarks are mandatory when rejecting')
+
+        # Verify status did NOT change
+        self.leave_a_approved_by_mentor.refresh_from_db()
+        self.assertEqual(self.leave_a_approved_by_mentor.status, LeaveApplication.Status.PENDING_TEACHER)
+        self.assertFalse(Approval.objects.filter(application=self.leave_a_approved_by_mentor, level=Approval.Level.CLASS_TEACHER).exists())
+
+    def test_class_teacher_rejects_application_with_remarks(self):
+        """Rejecting with remarks sets status to REJECTED, rejection_stage='CLASS_TEACHER', and stops workflow."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.post(f'/staff/teacher/application/{self.leave_a_approved_by_mentor.pk}/', {
+            'decision': 'REJECTED',
+            'remark': 'Attendance is only 70% and mid-semester exams are starting next week.',
+        }, follow=True)
+
+        self.assertRedirects(response, '/staff/teacher/pending/')
+        self.assertContains(response, 'has been rejected with official remarks saved')
+
+        # Verify database update
+        self.leave_a_approved_by_mentor.refresh_from_db()
+        self.assertEqual(self.leave_a_approved_by_mentor.status, LeaveApplication.Status.REJECTED)
+        self.assertEqual(self.leave_a_approved_by_mentor.rejection_stage, 'CLASS_TEACHER')
+
+        approval = Approval.objects.get(
+            application=self.leave_a_approved_by_mentor,
+            level=Approval.Level.CLASS_TEACHER,
+        )
+        self.assertEqual(approval.decision, Approval.Decision.REJECTED)
+        self.assertEqual(approval.remark, 'Attendance is only 70% and mid-semester exams are starting next week.')
+
+    # --- 6. Security & Object-Level Access Control ---
+
+    def test_class_teacher_cannot_access_other_teachers_applications(self):
+        """Teacher A cannot view or decide on Teacher B's student applications (403)."""
+        self.client.login(username='teacher_a', password='Password@123')
+
+        # GET request
+        response = self.client.get(f'/staff/teacher/application/{self.leave_b_approved_by_mentor.pk}/')
+        self.assertEqual(response.status_code, 403)
+
+        # POST review request
+        post_response = self.client.post(f'/staff/teacher/application/{self.leave_b_approved_by_mentor.pk}/', {
+            'decision': 'APPROVED',
+            'remark': 'Attempting unauthorized decision',
+        })
+        self.assertEqual(post_response.status_code, 403)
+
+    def test_class_teacher_cannot_access_other_teachers_student_profile(self):
+        """Teacher A cannot access Student B's academic profile (403)."""
+        self.client.login(username='teacher_a', password='Password@123')
+        response = self.client.get(f'/staff/teacher/students/{self.student_b_profile.pk}/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_student_and_mentor_cannot_access_teacher_dashboard(self):
+        """Students and pure Mentors receive 403 on Class Teacher routes."""
+        # Test as Student
+        self.client.login(username='student_a', password='Password@123')
+        response = self.client.get('/staff/teacher/')
+        self.assertEqual(response.status_code, 403)
+
+        # Test as Mentor
+        self.client.login(username='mentor_user', password='Password@123')
+        response = self.client.get('/staff/teacher/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_prevent_duplicate_class_teacher_decisions(self):
+        """Once decided, Class Teacher cannot submit a second decision on the same application."""
+        self.client.login(username='teacher_a', password='Password@123')
+
+        # 1st approval
+        self.client.post(f'/staff/teacher/application/{self.leave_a_approved_by_mentor.pk}/', {
+            'decision': 'APPROVED',
+            'remark': 'First decision',
+        }, follow=True)
+
+        # 2nd approval attempt
+        response = self.client.post(f'/staff/teacher/application/{self.leave_a_approved_by_mentor.pk}/', {
+            'decision': 'REJECTED',
+            'remark': 'Attempting second decision',
+        }, follow=True)
+        self.assertContains(response, 'not awaiting Class Teacher review or has already been decided')
+
+        # Verify only 1 CLASS_TEACHER approval record exists
+        self.assertEqual(
+            Approval.objects.filter(
+                application=self.leave_a_approved_by_mentor,
+                level=Approval.Level.CLASS_TEACHER
+            ).count(),
+            1
+        )
+
+

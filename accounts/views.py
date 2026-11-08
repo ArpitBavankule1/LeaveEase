@@ -135,14 +135,8 @@ def mentor_dashboard(request):
 @login_required
 @role_required(User.Role.CLASS_TEACHER)
 def class_teacher_dashboard(request):
-    """Dashboard view restricted to Class Teachers."""
-    user = request.user
-    profile = getattr(user, 'staff_profile', None)
-    context = {
-        'user': user,
-        'profile': profile,
-    }
-    return render(request, 'accounts/dashboard_class_teacher.html', context)
+    """Dashboard entrypoint for Class Teachers: routes to complete Class Teacher dashboard."""
+    return redirect('staff:teacher_overview')
 
 
 @login_required

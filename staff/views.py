@@ -25,7 +25,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.decorators import role_required
 from accounts.models import User
 from leave_management.models import LeaveApplication, LeaveDocument, Approval
-from staff.forms import MentorReviewForm
+from staff.forms import MentorReviewForm, ClassTeacherReviewForm
 from staff.models import StaffProfile
 from students.models import StudentProfile
 
@@ -341,3 +341,264 @@ def download_document(request, pk):
         as_attachment=False,  # Can preview inline in browser
         filename=document.file_name or os.path.basename(document.file.name)
     )
+
+
+# ---------------------------------------------------------------------------
+# Class Teacher Dashboard Views (Stage 2 Review Authority)
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_overview(request):
+    """
+    Class Teacher Section 1: Overview & Summary Metrics.
+    Displays metrics for assigned students in their class, pending Stage 2 reviews,
+    and recent mentor-approved leave requests.
+    """
+    staff_profile = _get_mentor_profile(request.user)
+    assigned_students = StudentProfile.objects.filter(class_teacher=request.user)
+    applications = LeaveApplication.objects.filter(student__class_teacher=request.user)
+
+    # Must see only applications approved by Mentor and awaiting Class Teacher
+    pending_count = applications.filter(status=LeaveApplication.Status.PENDING_TEACHER).count()
+    approved_count = applications.filter(
+        approvals__level=Approval.Level.CLASS_TEACHER,
+        approvals__decision=Approval.Decision.APPROVED,
+    ).distinct().count()
+    rejected_count = applications.filter(
+        status=LeaveApplication.Status.REJECTED,
+        rejection_stage='CLASS_TEACHER',
+    ).distinct().count()
+    students_count = assigned_students.count()
+
+    recent_pending = applications.filter(
+        status=LeaveApplication.Status.PENDING_TEACHER
+    ).select_related(
+        'student__user', 'student__department', 'student__mentor'
+    ).prefetch_related('documents', 'approvals__authority').order_by('-created_at')[:5]
+
+    context = {
+        'staff_profile': staff_profile,
+        'pending_count': pending_count,
+        'approved_count': approved_count,
+        'rejected_count': rejected_count,
+        'students_count': students_count,
+        'recent_pending': recent_pending,
+        'active_section': 'overview',
+    }
+    return render(request, 'staff/teacher/overview.html', context)
+
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_pending_requests(request):
+    """
+    Class Teacher Section 2: Pending requests.
+    The Class Teacher must see ONLY applications assigned to them AND approved by the Mentor (status=PENDING_TEACHER).
+    """
+    applications = LeaveApplication.objects.filter(
+        student__class_teacher=request.user,
+        status=LeaveApplication.Status.PENDING_TEACHER,
+    ).select_related(
+        'student__user', 'student__department', 'student__mentor'
+    ).prefetch_related('documents', 'approvals__authority').order_by('-created_at')
+
+    context = {
+        'applications': applications,
+        'total_count': applications.count(),
+        'page_heading': 'Pending Review Requests (Mentor Approved)',
+        'active_section': 'pending',
+    }
+    return render(request, 'staff/teacher/pending_requests.html', context)
+
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_approved_requests(request):
+    """
+    Class Teacher Section 3: Applications approved by this Class Teacher (advanced to HOD or beyond).
+    """
+    applications = LeaveApplication.objects.filter(
+        student__class_teacher=request.user,
+        approvals__level=Approval.Level.CLASS_TEACHER,
+        approvals__authority=request.user,
+        approvals__decision=Approval.Decision.APPROVED,
+    ).select_related(
+        'student__user', 'student__department', 'student__mentor'
+    ).prefetch_related('documents', 'approvals__authority').distinct().order_by('-updated_at')
+
+    context = {
+        'applications': applications,
+        'total_count': applications.count(),
+        'page_heading': 'Approved Leave Requests',
+        'active_section': 'approved',
+    }
+    return render(request, 'staff/teacher/approved_requests.html', context)
+
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_rejected_requests(request):
+    """
+    Class Teacher Section 4: Applications rejected at the Class Teacher stage.
+    """
+    applications = LeaveApplication.objects.filter(
+        student__class_teacher=request.user,
+        status=LeaveApplication.Status.REJECTED,
+        rejection_stage='CLASS_TEACHER',
+    ).select_related(
+        'student__user', 'student__department', 'student__mentor'
+    ).prefetch_related('documents', 'approvals__authority').distinct().order_by('-updated_at')
+
+    context = {
+        'applications': applications,
+        'total_count': applications.count(),
+        'page_heading': 'Rejected Leave Requests',
+        'active_section': 'rejected',
+    }
+    return render(request, 'staff/teacher/rejected_requests.html', context)
+
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_student_profiles(request):
+    """
+    Class Teacher Section 5: Student Roster for this Class Teacher's assigned section/class.
+    """
+    students = StudentProfile.objects.filter(
+        class_teacher=request.user
+    ).select_related('user', 'department', 'mentor', 'attendance_record').prefetch_related('leave_applications').order_by('roll_number')
+
+    context = {
+        'students': students,
+        'total_count': students.count(),
+        'page_heading': 'Class Student Roster',
+        'active_section': 'students',
+    }
+    return render(request, 'staff/teacher/student_profiles.html', context)
+
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_student_detail(request, pk):
+    """
+    Detailed academic and attendance profile of an assigned student.
+    Strict object-level access control enforced: must be assigned to this Class Teacher.
+    """
+    student_profile = get_object_or_404(
+        StudentProfile.objects.select_related('user', 'department', 'mentor', 'attendance_record'),
+        pk=pk
+    )
+
+    if student_profile.class_teacher != request.user:
+        raise PermissionDenied("Access denied. You are not the assigned Class Teacher for this student.")
+
+    applications = student_profile.leave_applications.order_by('-created_at')
+
+    context = {
+        'student_profile': student_profile,
+        'applications': applications,
+        'attendance': getattr(student_profile, 'attendance_record', None),
+        'active_section': 'students',
+    }
+    return render(request, 'staff/teacher/student_detail.html', context)
+
+
+@login_required
+@role_required(User.Role.CLASS_TEACHER)
+def teacher_application_detail(request, pk):
+    """
+    Class Teacher Application Review Interface.
+    Shows:
+    - Complete student profile (Name, Roll, Section, WhatsApp, Attendance % with <75% warning).
+    - Complete original leave application (dates, duration, leave type, reason).
+    - Attached proof documents with secure download options.
+    - Mentor's decision and Mentor's remarks (from Stage 1 review).
+    - Submission date and application status.
+    - Class Teacher remarks and action buttons (Approve / Reject).
+
+    Security:
+    - Never permit the Class Teacher to approve or access an application that is still pending Mentor approval.
+    - Only the assigned Class Teacher can access or decide on this application.
+    - Prevent duplicate decisions.
+    - Database transactions (transaction.atomic).
+    """
+    application = get_object_or_404(
+        LeaveApplication.objects.select_related(
+            'student__user',
+            'student__department',
+            'student__mentor',
+            'student__class_teacher',
+            'student__attendance_record',
+        ).prefetch_related('documents', 'approvals__authority'),
+        pk=pk
+    )
+
+    # 1. Security: Only assigned Class Teacher can access
+    if application.student.class_teacher != request.user:
+        raise PermissionDenied("Access denied. You are not the assigned Class Teacher for this student.")
+
+    # 2. Security: Never permit Class Teacher to approve/access an application still pending Mentor approval
+    if application.status == LeaveApplication.Status.PENDING_MENTOR:
+        raise PermissionDenied("Access denied. This leave application is still pending Mentor approval and cannot be reviewed by the Class Teacher.")
+
+    approvals = application.approvals.order_by('decision_date')
+    documents = application.documents.all()
+    mentor_approval = approvals.filter(level=Approval.Level.MENTOR).first()
+    teacher_approval = approvals.filter(level=Approval.Level.CLASS_TEACHER).first()
+
+    form = ClassTeacherReviewForm(request.POST or None)
+
+    if request.method == 'POST':
+        # Guard: Must be strictly in PENDING_TEACHER state
+        if teacher_approval or application.status != LeaveApplication.Status.PENDING_TEACHER:
+            messages.error(request, 'This leave application is not awaiting Class Teacher review or has already been decided.')
+            return redirect('staff:teacher_application_detail', pk=pk)
+
+        if form.is_valid():
+            decision = form.cleaned_data['decision']
+            remark = form.cleaned_data.get('remark', '').strip()
+
+            with transaction.atomic():
+                Approval.objects.create(
+                    application=application,
+                    level=Approval.Level.CLASS_TEACHER,
+                    authority=request.user,
+                    decision=decision,
+                    remark=remark,
+                )
+
+                if decision == Approval.Decision.APPROVED:
+                    # Advance to Stage 3: HOD
+                    application.status = LeaveApplication.Status.PENDING_HOD
+                    application.save()
+                    messages.success(
+                        request,
+                        f'Leave application #{application.id} approved successfully and forwarded to the HOD dashboard.'
+                    )
+                else:
+                    # Halt workflow: REJECTED at Stage 2
+                    application.status = LeaveApplication.Status.REJECTED
+                    application.rejection_stage = 'CLASS_TEACHER'
+                    application.save()
+                    messages.warning(
+                        request,
+                        f'Leave application #{application.id} has been rejected with official remarks saved.'
+                    )
+
+            return redirect('staff:teacher_pending')
+
+    context = {
+        'application': application,
+        'student': application.student,
+        'attendance': getattr(application.student, 'attendance_record', None),
+        'approvals': approvals,
+        'documents': documents,
+        'mentor_approval': mentor_approval,
+        'teacher_approval': teacher_approval,
+        'form': form,
+        'is_pending_teacher': application.status == LeaveApplication.Status.PENDING_TEACHER and not teacher_approval,
+        'active_section': 'pending',
+    }
+    return render(request, 'staff/teacher/application_detail.html', context)
+

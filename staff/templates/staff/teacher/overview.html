@@ -1,0 +1,129 @@
+{% extends "staff/teacher/base_teacher.html" %}
+
+{% block title %}Class Teacher Dashboard – LeaveEase{% endblock %}
+{% block page_title %}Class Teacher Dashboard{% endblock %}
+
+{% block content %}
+<!-- Class Teacher Header Banner -->
+<div class="card" style="border-left: 4px solid var(--color-primary); margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 4px;">
+                Welcome, {{ request.user.get_full_name|default:request.user.username }}!
+            </h2>
+            <p style="color: var(--color-gray-700); font-size: 0.95rem; margin: 0;">
+                <strong>Role:</strong> Class Teacher (Stage 2 Authority) &nbsp;|&nbsp;
+                <strong>Designation:</strong> {{ staff_profile.designation|default:"Class Teacher" }} &nbsp;|&nbsp;
+                <strong>Department:</strong> {{ staff_profile.department.name|default:"MCA" }} ({{ staff_profile.department.code|default:"MCA" }}) &nbsp;|&nbsp;
+                <strong>Staff ID:</strong> {{ staff_profile.staff_id|default:"N/A" }}
+            </p>
+        </div>
+        <div>
+            <a href="{% url 'staff:teacher_pending' %}" class="btn btn--primary">
+                Review Pending Requests ({{ pending_count }})
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Metrics Grid -->
+<div class="stats-grid">
+    <div class="stat-card stat-card--warning">
+        <div class="stat-card__value">{{ pending_count }}</div>
+        <div class="stat-card__label">Pending Stage 2 Reviews (Mentor Approved)</div>
+    </div>
+    <div class="stat-card stat-card--success">
+        <div class="stat-card__value">{{ approved_count }}</div>
+        <div class="stat-card__label">Approved & Forwarded to HOD</div>
+    </div>
+    <div class="stat-card stat-card--danger">
+        <div class="stat-card__value">{{ rejected_count }}</div>
+        <div class="stat-card__label">Rejected Requests</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-card__value">{{ students_count }}</div>
+        <div class="stat-card__label">Assigned Students in Class</div>
+    </div>
+</div>
+
+<!-- Recent Pending Requests -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 class="card__title" style="margin-bottom: 2px;">Awaiting Your Class Teacher Decision</h3>
+            <span style="font-size: 0.85rem; color: var(--color-gray-500);">
+                Applications approved by the Mentor that require your Stage 2 review before escalating to HOD.
+            </span>
+        </div>
+        <a href="{% url 'staff:teacher_pending' %}" class="btn btn--outline btn--sm">
+            View All Pending ({{ pending_count }})
+        </a>
+    </div>
+
+    {% if recent_pending %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>App ID</th>
+                    <th>Student Name</th>
+                    <th>Roll No</th>
+                    <th>Section</th>
+                    <th>Leave Type</th>
+                    <th>Duration</th>
+                    <th>Mentor Decision</th>
+                    <th>Submission Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in recent_pending %}
+                <tr>
+                    <td><strong>#{{ leave.id }}</strong></td>
+                    <td>
+                        <span style="font-weight: 600;">{{ leave.student.user.get_full_name }}</span>
+                    </td>
+                    <td><code>{{ leave.student.roll_number }}</code></td>
+                    <td>{{ leave.student.section }}</td>
+                    <td>
+                        {{ leave.get_leave_type_display }}
+                        {% if leave.leave_type == 'HALF_DAY' %}
+                            <br><small style="color: var(--color-gray-500);">{{ leave.get_half_day_session_display }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ leave.from_date|date:"d M" }} &ndash; {{ leave.to_date|date:"d M Y" }}
+                        <br><small style="color: var(--color-gray-500);">{{ leave.total_days }} day(s)</small>
+                    </td>
+                    <td>
+                        <span style="color: var(--color-success); font-weight: 600; font-size: 0.85rem;">
+                            &#10003; Approved by Mentor
+                        </span>
+                        {% for app_record in leave.approvals.all %}
+                            {% if app_record.level == 'MENTOR' and app_record.remark %}
+                                <br><small style="color: var(--color-gray-700); font-style: italic;" title="{{ app_record.remark }}">
+                                    "{{ app_record.remark|truncatewords:5 }}"
+                                </small>
+                            {% endif %}
+                        {% endfor %}
+                    </td>
+                    <td>{{ leave.created_at|date:"d M Y, h:i A" }}</td>
+                    <td>
+                        <a href="{% url 'staff:teacher_application_detail' leave.pk %}" class="btn btn--primary btn--sm">
+                            Review Request
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state__icon">&#10003;</div>
+        <p class="empty-state__text">No leave requests currently awaiting your Class Teacher review.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
