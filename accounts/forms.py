@@ -79,6 +79,22 @@ class StudentRegistrationForm(forms.ModelForm):
     password = forms.CharField(widget=forms.PasswordInput, validators=[validate_password])
     confirm_password = forms.CharField(widget=forms.PasswordInput)
 
+    batch = forms.CharField(
+        max_length=20,
+        initial='2026-2028',
+        widget=forms.TextInput(attrs={'placeholder': '2026-2028'}),
+        help_text='Academic batch (e.g. 2026-2028)',
+    )
+    section = forms.ChoiceField(
+        choices=[
+            ('', '- Select Section -'),
+            ('A', 'A'),
+            ('B', 'B'),
+            ('C', 'C'),
+        ],
+        required=True,
+    )
+
     class Meta:
         model = StudentProfile
         fields = [
@@ -91,17 +107,25 @@ class StudentRegistrationForm(forms.ModelForm):
         # Department dropdown formatting
         self.fields['department'].queryset = Department.objects.all().order_by('name')
         self.fields['department'].label_from_instance = lambda d: f"{d.name} ({d.code})"
+        self.fields['department'].empty_label = '- Select Department -'
+
+        # Auto-preselect MCA Department by default
+        mca_dept = Department.objects.filter(code='MCA').first() or Department.objects.first()
+        if mca_dept and not self.initial.get('department'):
+            self.fields['department'].initial = mca_dept
 
         # Restrict mentor/class_teacher dropdowns with clean faculty names
         self.fields['mentor'].queryset = User.objects.filter(
             role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER], is_active=True
         ).order_by('first_name', 'last_name')
         self.fields['mentor'].label_from_instance = lambda u: u.get_full_name() or u.username
+        self.fields['mentor'].empty_label = '- Select Assigned Mentor -'
 
         self.fields['class_teacher'].queryset = User.objects.filter(
             role=User.Role.CLASS_TEACHER, is_active=True
         ).order_by('first_name', 'last_name')
         self.fields['class_teacher'].label_from_instance = lambda u: u.get_full_name() or u.username
+        self.fields['class_teacher'].empty_label = '- Select Assigned Class Teacher -'
 
     def clean(self):
         cleaned = super().clean()

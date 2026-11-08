@@ -370,6 +370,17 @@ class AuthenticationAndRoleTests(TestCase):
         self.assertTrue(hasattr(created_user, 'student_profile'))
         self.assertTrue(hasattr(created_user.student_profile, 'attendance_record'))
 
+    def test_student_registration_form_initial_and_choices(self):
+        """Student registration form pre-selects MCA, provides Section choices and faculty rosters."""
+        response = self.client.get('/accounts/register/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Master of Computer Applications (MCA)')
+        self.assertContains(response, 'selected>Master of Computer Applications (MCA)</option>')
+        self.assertContains(response, 'Prof. Shivani Dhabadge')
+        self.assertContains(response, 'Prof. Mrunali Koli')
+        self.assertContains(response, '2026-2028')
+        self.assertContains(response, '<option value="A">A</option>')
+
     # --- 3. Logout Functionality ---
 
     def test_logout_redirects_and_clears_session(self):
