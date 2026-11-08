@@ -459,6 +459,34 @@ class AuthenticationAndRoleTests(TestCase):
         response = self.client.get('/accounts/register/staff/')
         self.assertEqual(response.status_code, 200)
 
+    def test_hod_can_register_new_staff_successfully(self):
+        """HOD can register a new faculty staff member (Mentor/CT/HOD) via POST."""
+        self.client.login(username='hod_user', password='Password@123')
+        post_data = {
+            'first_name': 'Mrunali',
+            'last_name': 'Koli',
+            'username': 'mrunali_new',
+            'email': 'mrunali.new@leaveease.edu',
+            'password': 'Password@123',
+            'confirm_password': 'Password@123',
+            'role': User.Role.MENTOR,
+            'department': self.dept.id,
+            'designation': 'Assistant Professor & Mentor',
+        }
+        response = self.client.post('/accounts/register/staff/', post_data, follow=True)
+        self.assertEqual(response.status_code, 200)
+
+        # Verify User was created
+        created_user = User.objects.get(username='mrunali_new')
+        self.assertEqual(created_user.role, User.Role.MENTOR)
+        self.assertTrue(created_user.is_staff)
+        self.assertTrue(created_user.check_password('Password@123'))
+
+        # Verify StaffProfile was created and linked
+        self.assertTrue(hasattr(created_user, 'staff_profile'))
+        self.assertEqual(created_user.staff_profile.designation, 'Assistant Professor & Mentor')
+        self.assertEqual(created_user.staff_profile.department, self.dept)
+
     # --- 6. Inactive User Access Prevention ---
 
     def test_inactive_user_cannot_login(self):

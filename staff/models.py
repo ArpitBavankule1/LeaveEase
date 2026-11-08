@@ -51,10 +51,23 @@ class StaffProfile(models.Model):
         ordering = ['user__first_name', 'user__last_name']
 
     def __str__(self):
-        full_name = self.user.get_full_name() or self.user.username
-        return f"{full_name} ({self.user.get_role_display()} - {self.department.code})"
+        from django.core.exceptions import ObjectDoesNotExist
+        try:
+            full_name = self.user.get_full_name() or self.user.username
+            role_display = self.user.get_role_display()
+        except ObjectDoesNotExist:
+            full_name = self.staff_id or 'Staff Member'
+            role_display = 'Staff'
+        dept_code = self.department.code if getattr(self, 'department_id', None) else 'N/A'
+        return f"{full_name} ({role_display} - {dept_code})"
 
     def clean(self):
         super().clean()
-        if self.user and self.user.role not in ['MENTOR', 'CLASS_TEACHER', 'HOD']:
+        from django.core.exceptions import ObjectDoesNotExist
+        try:
+            user = self.user
+        except ObjectDoesNotExist:
+            user = None
+
+        if user and user.role not in ['MENTOR', 'CLASS_TEACHER', 'HOD']:
             raise ValidationError({'user': 'Staff profile can only be linked to MENTOR, CLASS_TEACHER, or HOD accounts.'})

@@ -86,7 +86,12 @@ class StudentProfile(models.Model):
         ordering = ['roll_number']
 
     def __str__(self):
-        return f"{self.roll_number} - {self.user.get_full_name()}"
+        from django.core.exceptions import ObjectDoesNotExist
+        try:
+            full_name = self.user.get_full_name() or self.user.username
+        except ObjectDoesNotExist:
+            full_name = self.roll_number
+        return f"{self.roll_number} - {full_name}"
 
     def clean(self):
         super().clean()
