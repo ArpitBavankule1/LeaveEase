@@ -1,0 +1,74 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Update Attendance: {{ student.roll_number }} – LeaveEase{% endblock %}
+{% block page_title %}Adjust Student Attendance Figures{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'staff:hod_attendance' %}" class="btn btn--outline btn--sm">&larr; Back to Attendance Management</a>
+</div>
+
+<div style="max-width: 600px; margin: 0 auto;">
+    <div class="card">
+        <h3 class="card__title" style="margin-bottom: 6px;">Adjust Attendance Record</h3>
+        <p style="color: var(--color-gray-500); font-size: 0.85rem; margin-bottom: 20px;">
+            Student: <strong>{{ student.user.get_full_name }}</strong> (Roll No: <code>{{ student.roll_number }}</code> &bull; Section {{ student.section }})
+        </p>
+
+        <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 14px; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.9rem; color: var(--color-gray-700);">Current Standing:</span>
+                <span style="font-size: 1.25rem; font-weight: 800; color: {% if record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                    {{ record.percentage }}%
+                </span>
+            </div>
+            <div style="font-size: 0.8rem; color: var(--color-gray-500); margin-top: 4px;">
+                Attended: {{ record.attended_classes }} of {{ record.total_classes }} scheduled classes
+            </div>
+        </div>
+
+        <form method="post" action="">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert--danger" style="margin-bottom: 14px;">
+                {% for error in form.non_field_errors %}
+                    {{ error }}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_total_classes">Total Scheduled Classes *</label>
+                {{ form.total_classes }}
+                {% for error in form.total_classes.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+                <small style="color: var(--color-gray-500); font-size: 0.8rem; display: block; margin-top: 4px;">
+                    Total number of instructional lectures/lab sessions conducted.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="id_attended_classes">Attended Classes *</label>
+                {{ form.attended_classes }}
+                {% for error in form.attended_classes.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+                <small style="color: var(--color-gray-500); font-size: 0.8rem; display: block; margin-top: 4px;">
+                    Number of sessions physically attended by the student. Cannot exceed total classes.
+                </small>
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-top: 24px;">
+                <button type="submit" class="btn btn--primary" style="flex: 1; padding: 12px; font-weight: 600;">
+                    Save Attendance Changes
+                </button>
+                <a href="{% url 'staff:hod_attendance' %}" class="btn btn--outline" style="padding: 12px;">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

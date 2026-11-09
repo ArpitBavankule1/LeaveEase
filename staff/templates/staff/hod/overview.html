@@ -1,0 +1,208 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}HOD Dashboard Overview – LeaveEase{% endblock %}
+{% block page_title %}Department Head Overview (Final Authority){% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px; background: linear-gradient(135deg, #1a73e8 0%, #1558b0 100%); color: #fff;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 6px; color: #fff;">
+                Welcome, {{ request.user.get_full_name|default:request.user.username }}
+            </h2>
+            <p style="opacity: 0.9; font-size: 0.95rem; margin: 0;">
+                Head of Department &bull;
+                {% if department %}
+                    <strong>{{ department.name }} ({{ department.code }})</strong>
+                {% else %}
+                    <strong>Institutional Administration</strong>
+                {% endif %}
+            </p>
+        </div>
+        <div>
+            <span style="background: rgba(255,255,255,0.2); padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                Stage 3: Final Approval Authority
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Metrics Row 1 (Approvals) -->
+<div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div class="card stat-card" style="border-left: 4px solid var(--color-warning);">
+        <span class="stat-card__label">Pending Final Approvals</span>
+        <span class="stat-card__value" style="color: var(--color-warning);">{{ pending_final_count }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Awaiting HOD decision</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid var(--color-success);">
+        <span class="stat-card__label">Approved Leaves</span>
+        <span class="stat-card__value" style="color: var(--color-success);">{{ approved_count }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Granted final approval</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid var(--color-danger);">
+        <span class="stat-card__label">Rejected Leaves</span>
+        <span class="stat-card__value" style="color: var(--color-danger);">{{ rejected_count }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Rejected at HOD stage</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid var(--color-primary);">
+        <span class="stat-card__label">Enrolled Students</span>
+        <span class="stat-card__value" style="color: var(--color-primary);">{{ total_students }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Department roster</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid #6f42c1;">
+        <span class="stat-card__label">Faculty Staff</span>
+        <span class="stat-card__value" style="color: #6f42c1;">{{ total_staff }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Mentors &amp; Class Teachers</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid {% if low_attendance_count > 0 %}var(--color-danger){% else %}var(--color-success){% endif %};">
+        <span class="stat-card__label">Low Attendance (&lt;75%)</span>
+        <span class="stat-card__value" style="color: {% if low_attendance_count > 0 %}var(--color-danger){% else %}var(--color-success){% endif %};">
+            {{ low_attendance_count }}
+        </span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Students below threshold</small>
+    </div>
+</div>
+
+<!-- Pending Final Approvals Table -->
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 class="card__title" style="margin-bottom: 4px;">Recent Leave Requests Awaiting Final Approval</h3>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                Showing leave requests verified and recommended by both Mentor and Class Teacher.
+            </p>
+        </div>
+        <a href="{% url 'staff:hod_pending' %}" class="btn btn--outline btn--sm">
+            View All Pending ({{ pending_final_count }}) &rarr;
+        </a>
+    </div>
+
+    {% if recent_pending %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>App ID</th>
+                    <th>Student Name</th>
+                    <th>Roll No</th>
+                    <th>Section</th>
+                    <th>Type</th>
+                    <th>Dates</th>
+                    <th>Duration</th>
+                    <th>Reason</th>
+                    <th>Mentor Status</th>
+                    <th>Class Teacher</th>
+                    <th>Documents</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in recent_pending %}
+                <tr>
+                    <td><strong>#{{ app.id }}</strong></td>
+                    <td>
+                        <strong>{{ app.student.user.get_full_name }}</strong>
+                    </td>
+                    <td><code>{{ app.student.roll_number }}</code></td>
+                    <td>Section {{ app.student.section }}</td>
+                    <td>
+                        <span class="badge badge--info">{{ app.get_leave_type_display }}</span>
+                    </td>
+                    <td>
+                        <span style="font-size: 0.85rem;">{{ app.from_date|date:"d M" }} &ndash; {{ app.to_date|date:"d M Y" }}</span>
+                    </td>
+                    <td><strong>{{ app.total_days }} day(s)</strong></td>
+                    <td>
+                        <span title="{{ app.reason }}" style="display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem;">
+                            {{ app.reason }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge badge--approved" title="Approved at Stage 1">&#10003; Approved</span>
+                    </td>
+                    <td>
+                        <span class="badge badge--approved" title="Approved at Stage 2">&#10003; Approved</span>
+                    </td>
+                    <td>
+                        {% if app.documents.all %}
+                            <span style="color: var(--color-primary); font-size: 0.85rem; font-weight: 600;">
+                                &#128196; {{ app.documents.count }} file(s)
+                            </span>
+                        {% else %}
+                            <span style="color: var(--color-gray-500); font-size: 0.85rem;">None</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'staff:hod_application_detail' app.pk %}" class="btn btn--primary btn--sm">
+                            Review &amp; Decide
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 36px 16px; color: var(--color-gray-500);">
+        <p style="font-size: 1.1rem; margin-bottom: 8px;">&#10003; No pending applications awaiting final HOD approval.</p>
+        <p style="font-size: 0.85rem; margin: 0;">All submitted leave requests have been reviewed or are in prior approval stages.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Quick Administration Links -->
+<div class="card">
+    <h3 class="card__title" style="margin-bottom: 16px;">Department Administration Quick Access</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+        <a href="{% url 'staff:hod_students' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200); transition: border-color 0.2s;">
+            <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#127891; Student Directory
+            </strong>
+            <span style="color: var(--color-gray-500); font-size: 0.85rem;">
+                Browse enrolled student roster, check attendance rates, and view past leave records.
+            </span>
+        </a>
+
+        <a href="{% url 'staff:hod_staff' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200); transition: border-color 0.2s;">
+            <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#128101; Faculty Staff
+            </strong>
+            <span style="color: var(--color-gray-500); font-size: 0.85rem;">
+                View Mentors and Class Teachers with their assigned mentee and class rosters.
+            </span>
+        </a>
+
+        <a href="{% url 'staff:hod_calendar' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200); transition: border-color 0.2s;">
+            <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#128197; Academic Calendar
+            </strong>
+            <span style="color: var(--color-gray-500); font-size: 0.85rem;">
+                Publish exams, holidays, and semester milestone dates for leave planning.
+            </span>
+        </a>
+
+        <a href="{% url 'staff:hod_attendance' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200); transition: border-color 0.2s;">
+            <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#128202; Attendance Manager
+            </strong>
+            <span style="color: var(--color-gray-500); font-size: 0.85rem;">
+                Monitor attendance percentages, filter &lt;75% warnings, and perform manual adjustments.
+            </span>
+        </a>
+
+        <a href="{% url 'staff:hod_reports' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200); transition: border-color 0.2s;">
+            <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#128200; Reports &amp; Analytics
+            </strong>
+            <span style="color: var(--color-gray-500); font-size: 0.85rem;">
+                Analyze department leave volumes, section distributions, and rejection stages.
+            </span>
+        </a>
+    </div>
+</div>
+{% endblock %}

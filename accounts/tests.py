@@ -332,7 +332,7 @@ class AuthenticationAndRoleTests(TestCase):
             'password': 'Password@123',
         }, follow=True)
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'accounts/dashboard_hod.html')
+        self.assertTemplateUsed(response, 'staff/hod/overview.html')
         self.assertEqual(response.context['user'].role, User.Role.HOD)
 
     # --- 2. Public Student Registration ---

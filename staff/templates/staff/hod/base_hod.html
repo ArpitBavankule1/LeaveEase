@@ -1,0 +1,14 @@
+{% extends "dashboard_base.html" %}
+
+{% block sidebar_nav %}
+<li><a href="{% url 'staff:hod_overview' %}" class="{% if active_section == 'overview' %}active{% endif %}">Overview</a></li>
+<li><a href="{% url 'staff:hod_pending' %}" class="{% if active_section == 'pending' %}active{% endif %}">Pending Final Approvals</a></li>
+<li><a href="{% url 'staff:hod_approved' %}" class="{% if active_section == 'approved' %}active{% endif %}">Approved Applications</a></li>
+<li><a href="{% url 'staff:hod_rejected' %}" class="{% if active_section == 'rejected' %}active{% endif %}">Rejected Applications</a></li>
+<li><a href="{% url 'staff:hod_students' %}" class="{% if active_section == 'students' %}active{% endif %}">Student Management</a></li>
+<li><a href="{% url 'staff:hod_staff' %}" class="{% if active_section == 'staff' %}active{% endif %}">Staff Management</a></li>
+<li><a href="{% url 'staff:hod_calendar' %}" class="{% if active_section == 'calendar' %}active{% endif %}">Academic Calendar</a></li>
+<li><a href="{% url 'staff:hod_attendance' %}" class="{% if active_section == 'attendance' %}active{% endif %}">Attendance Management</a></li>
+<li><a href="{% url 'staff:hod_reports' %}" class="{% if active_section == 'reports' %}active{% endif %}">Reports &amp; Analytics</a></li>
+<li><a href="{% url 'accounts:profile' %}" class="{% if active_section == 'profile' %}active{% endif %}">My Profile</a></li>
+{% endblock %}

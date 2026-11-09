@@ -4,6 +4,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from accounts.models import Department, User
 from attendance.models import AttendanceRecord
+from calendar_management.models import AcademicCalendar
 from leave_management.models import LeaveApplication, LeaveDocument, Approval
 from staff.models import StaffProfile
 from students.models import StudentProfile
@@ -757,5 +758,472 @@ class ClassTeacherDashboardTests(TestCase):
             ).count(),
             1
         )
+
+
+@override_settings(DATABASES=TEST_DATABASES)
+class HODDashboardTests(TestCase):
+    """
+    Exhaustive tests for the LeaveEase HOD Dashboard (Final Authority & Administration):
+    1. Overview metrics and statistics.
+    2. Pending final approvals strictly shows applications with status=PENDING_HOD.
+    3. Approved applications list.
+    4. Rejected applications list with stage filtering.
+    5. Application review view displays full student profile, leave details,
+       documents, Mentor approval & remarks, Class Teacher approval & remarks,
+       and application history.
+    6. Final Approval flow (status -> APPROVED, HOD approval record, notification).
+    7. Final Rejection flow (status -> REJECTED, rejection_stage='HOD', mandatory remarks).
+    8. Student management directory and individual student detail.
+    9. Staff management directory showing faculty with assigned student counts.
+    10. Academic calendar management (create, list, delete).
+    11. Attendance management (directory, low attendance alert, adjustment form).
+    12. Reports & analytics view.
+    13. Role-based protection: only users with role=HOD can access HOD routes.
+    """
+
+    def setUp(self):
+        self.dept = Department.objects.create(name='Master of Computer Applications', code='MCA')
+
+        # 1. HOD User
+        self.hod_user = User.objects.create_user(
+            username='hod_user',
+            password='Password@123',
+            role=User.Role.HOD,
+            first_name='Dr. Head',
+            last_name='Department',
+            is_staff=True,
+        )
+        self.hod_profile = StaffProfile.objects.create(
+            user=self.hod_user,
+            department=self.dept,
+            designation='Professor & HOD',
+            staff_id='MCA-HOD-01',
+        )
+
+        # 2. Mentor User
+        self.mentor_user = User.objects.create_user(
+            username='mentor_user',
+            password='Password@123',
+            role=User.Role.MENTOR,
+            first_name='Prof. Mentor',
+            last_name='Faculty',
+            is_staff=True,
+        )
+        self.mentor_profile = StaffProfile.objects.create(
+            user=self.mentor_user,
+            department=self.dept,
+            designation='Assistant Professor',
+            staff_id='MCA-MEN-01',
+        )
+
+        # 3. Class Teacher User
+        self.teacher_user = User.objects.create_user(
+            username='teacher_user',
+            password='Password@123',
+            role=User.Role.CLASS_TEACHER,
+            first_name='Prof. Class',
+            last_name='Teacher',
+            is_staff=True,
+        )
+        self.teacher_profile = StaffProfile.objects.create(
+            user=self.teacher_user,
+            department=self.dept,
+            designation='Associate Professor & Class Teacher',
+            staff_id='MCA-CT-01',
+        )
+
+        # 4. Student User & Profile
+        self.student_user = User.objects.create_user(
+            username='student_user',
+            password='Password@123',
+            role=User.Role.STUDENT,
+            first_name='Alice',
+            last_name='Student',
+        )
+        self.student_profile = StudentProfile.objects.create(
+            user=self.student_user,
+            department=self.dept,
+            batch='2026-2028',
+            section='A',
+            roll_number='263101',
+            whatsapp_number='9876543210',
+            mentor=self.mentor_user,
+            class_teacher=self.teacher_user,
+        )
+        self.attendance = AttendanceRecord.objects.create(
+            student=self.student_profile,
+            total_classes=100,
+            attended_classes=70,  # 70% -> Low attendance (< 75%)
+        )
+
+        # 5. Leave Applications in various workflow states
+        today = datetime.date.today()
+
+        # Application 1: PENDING_HOD (Stage 1 & 2 completed, awaiting HOD final decision)
+        self.app_pending_hod = LeaveApplication.objects.create(
+            student=self.student_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=1),
+            to_date=today + datetime.timedelta(days=2),
+            reason='Attending international academic conference.',
+            status=LeaveApplication.Status.PENDING_HOD,
+        )
+        # Stage 1 Mentor Approval
+        Approval.objects.create(
+            application=self.app_pending_hod,
+            level=Approval.Level.MENTOR,
+            authority=self.mentor_user,
+            decision=Approval.Decision.APPROVED,
+            remark='Approved. Strong academic participation.',
+        )
+        # Stage 2 Class Teacher Approval
+        Approval.objects.create(
+            application=self.app_pending_hod,
+            level=Approval.Level.CLASS_TEACHER,
+            authority=self.teacher_user,
+            decision=Approval.Decision.APPROVED,
+            remark='Recommended. Syllabus coverage managed.',
+        )
+
+        # Application 2: Still PENDING_MENTOR (Stage 1)
+        self.app_pending_mentor = LeaveApplication.objects.create(
+            student=self.student_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=5),
+            to_date=today + datetime.timedelta(days=6),
+            reason='Family event.',
+            status=LeaveApplication.Status.PENDING_MENTOR,
+        )
+
+        # Application 3: PENDING_TEACHER (Stage 2)
+        self.app_pending_teacher = LeaveApplication.objects.create(
+            student=self.student_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=10),
+            to_date=today + datetime.timedelta(days=11),
+            reason='Medical appointment.',
+            status=LeaveApplication.Status.PENDING_TEACHER,
+        )
+        Approval.objects.create(
+            application=self.app_pending_teacher,
+            level=Approval.Level.MENTOR,
+            authority=self.mentor_user,
+            decision=Approval.Decision.APPROVED,
+            remark='Mentor approved.',
+        )
+
+        # Application 4: APPROVED (Stage 3 finalized)
+        self.app_approved = LeaveApplication.objects.create(
+            student=self.student_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today - datetime.timedelta(days=10),
+            to_date=today - datetime.timedelta(days=9),
+            reason='Attended regional hackathon.',
+            status=LeaveApplication.Status.APPROVED,
+        )
+        Approval.objects.create(
+            application=self.app_approved,
+            level=Approval.Level.HOD,
+            authority=self.hod_user,
+            decision=Approval.Decision.APPROVED,
+            remark='Final approval granted by HOD.',
+        )
+
+        # Application 5: REJECTED by HOD
+        self.app_rejected = LeaveApplication.objects.create(
+            student=self.student_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today - datetime.timedelta(days=20),
+            to_date=today - datetime.timedelta(days=18),
+            reason='Casual leave.',
+            status=LeaveApplication.Status.REJECTED,
+            rejection_stage='HOD',
+        )
+        Approval.objects.create(
+            application=self.app_rejected,
+            level=Approval.Level.HOD,
+            authority=self.hod_user,
+            decision=Approval.Decision.REJECTED,
+            remark='Rejected due to low attendance and lack of justification.',
+        )
+
+    # --- 1. Overview ---
+
+    def test_hod_overview_dashboard(self):
+        """HOD overview renders 200 and displays department metrics and recent pending."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'staff/hod/overview.html')
+        self.assertEqual(response.context['pending_final_count'], 1)
+        self.assertEqual(response.context['approved_count'], 1)
+        self.assertEqual(response.context['rejected_count'], 1)
+        self.assertEqual(response.context['total_students'], 1)
+        self.assertEqual(response.context['total_staff'], 2)
+        self.assertEqual(response.context['low_attendance_count'], 1)
+        self.assertContains(response, '263101')
+        self.assertContains(response, 'Attending international academic conference.')
+
+    # --- 2. Pending Final Approvals (Strict Filtering) ---
+
+    def test_hod_pending_requests_strictly_shows_pending_hod(self):
+        """Only applications with status=PENDING_HOD appear in the pending final approvals list."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/pending/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'staff/hod/pending_requests.html')
+
+        # app_pending_hod MUST be present
+        self.assertContains(response, f'#{self.app_pending_hod.id}')
+        self.assertContains(response, 'Attending international academic conference.')
+
+        # Non-PENDING_HOD applications MUST NOT appear
+        self.assertNotContains(response, f'#{self.app_pending_mentor.id}')
+        self.assertNotContains(response, f'#{self.app_pending_teacher.id}')
+        self.assertNotContains(response, f'#{self.app_approved.id}')
+        self.assertNotContains(response, f'#{self.app_rejected.id}')
+
+    # --- 3. Approved & Rejected Lists ---
+
+    def test_hod_approved_requests_view(self):
+        """Approved applications page displays finalized approved leaves."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/approved/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'staff/hod/approved_requests.html')
+        self.assertContains(response, f'#{self.app_approved.id}')
+        self.assertContains(response, 'Attended regional hackathon.')
+
+    def test_hod_rejected_requests_view(self):
+        """Rejected applications page displays rejected leaves and supports stage filtering."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/rejected/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'staff/hod/rejected_requests.html')
+        self.assertContains(response, f'#{self.app_rejected.id}')
+        self.assertContains(response, 'Casual leave.')
+
+    # --- 4. Application Detail & Review View ---
+
+    def test_hod_application_detail_screen_elements(self):
+        """Detail screen shows student profile, original application, mentor remarks, teacher remarks, duration, and history."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get(f'/staff/hod/application/{self.app_pending_hod.pk}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'staff/hod/application_detail.html')
+
+        # Student info
+        self.assertContains(response, 'Alice Student')
+        self.assertContains(response, '263101')
+        self.assertContains(response, '70.0%')  # Low attendance warning
+        self.assertContains(response, 'Low Attendance Alert')
+
+        # Application details
+        self.assertContains(response, 'Attending international academic conference.')
+        self.assertContains(response, '2 day(s)')
+
+        # Stage 1: Mentor remarks
+        self.assertContains(response, 'Approved. Strong academic participation.')
+
+        # Stage 2: Class Teacher remarks
+        self.assertContains(response, 'Recommended. Syllabus coverage managed.')
+
+        # Prior leave history
+        self.assertContains(response, 'Prior Leave Application History')
+
+    # --- 5. Final Approval Workflow ---
+
+    def test_hod_final_approval_workflow(self):
+        """HOD final approval changes status to APPROVED, records HOD approval with remarks, and notifies student."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.post(f'/staff/hod/application/{self.app_pending_hod.pk}/', {
+            'decision': 'APPROVED',
+            'remark': 'Final approval granted. Have a productive conference.',
+        }, follow=True)
+
+        self.assertRedirects(response, '/staff/hod/pending/')
+        self.assertContains(response, 'has been granted FINAL APPROVAL')
+
+        self.app_pending_hod.refresh_from_db()
+        self.assertEqual(self.app_pending_hod.status, LeaveApplication.Status.APPROVED)
+
+        # Check Approval record
+        hod_approval = Approval.objects.filter(
+            application=self.app_pending_hod,
+            level=Approval.Level.HOD
+        ).first()
+        self.assertIsNotNone(hod_approval)
+        self.assertEqual(hod_approval.authority, self.hod_user)
+        self.assertEqual(hod_approval.decision, Approval.Decision.APPROVED)
+        self.assertEqual(hod_approval.remark, 'Final approval granted. Have a productive conference.')
+
+    # --- 6. Final Rejection Workflow ---
+
+    def test_hod_final_rejection_workflow(self):
+        """HOD rejection changes status to REJECTED, rejection_stage to HOD, and saves mandatory remarks."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.post(f'/staff/hod/application/{self.app_pending_hod.pk}/', {
+            'decision': 'REJECTED',
+            'remark': 'Rejected due to clash with mandatory internal evaluation.',
+        }, follow=True)
+
+        self.assertRedirects(response, '/staff/hod/pending/')
+        self.assertContains(response, 'has been REJECTED at final stage')
+
+        self.app_pending_hod.refresh_from_db()
+        self.assertEqual(self.app_pending_hod.status, LeaveApplication.Status.REJECTED)
+        self.assertEqual(self.app_pending_hod.rejection_stage, 'HOD')
+
+        # Check Approval record
+        hod_approval = Approval.objects.filter(
+            application=self.app_pending_hod,
+            level=Approval.Level.HOD
+        ).first()
+        self.assertIsNotNone(hod_approval)
+        self.assertEqual(hod_approval.authority, self.hod_user)
+        self.assertEqual(hod_approval.decision, Approval.Decision.REJECTED)
+        self.assertEqual(hod_approval.remark, 'Rejected due to clash with mandatory internal evaluation.')
+
+    def test_hod_rejection_requires_mandatory_remarks(self):
+        """HOD rejection fails validation if remark is empty."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.post(f'/staff/hod/application/{self.app_pending_hod.pk}/', {
+            'decision': 'REJECTED',
+            'remark': '   ',  # Whitespace only
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Remarks are mandatory when rejecting a leave application.')
+
+        # Application state must remain unchanged
+        self.app_pending_hod.refresh_from_db()
+        self.assertEqual(self.app_pending_hod.status, LeaveApplication.Status.PENDING_HOD)
+        self.assertFalse(Approval.objects.filter(application=self.app_pending_hod, level=Approval.Level.HOD).exists())
+
+    def test_hod_cannot_review_already_decided_or_non_pending_hod(self):
+        """Applications not in PENDING_HOD cannot be reviewed by HOD."""
+        self.client.login(username='hod_user', password='Password@123')
+
+        # Attempt review on already approved
+        response = self.client.post(f'/staff/hod/application/{self.app_approved.pk}/', {
+            'decision': 'APPROVED',
+            'remark': 'Attempting second approval',
+        }, follow=True)
+        self.assertContains(response, 'not awaiting HOD final review or has already been decided')
+
+    # --- 7. Student Management ---
+
+    def test_hod_student_management_and_detail(self):
+        """HOD can view student directory and individual student profile with leave history."""
+        self.client.login(username='hod_user', password='Password@123')
+
+        # Directory
+        response = self.client.get('/staff/hod/students/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '263101')
+        self.assertContains(response, 'Alice Student')
+
+        # Detail
+        detail_response = self.client.get(f'/staff/hod/students/{self.student_profile.pk}/')
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertContains(detail_response, 'Alice Student')
+        self.assertContains(detail_response, '70.0%')
+        self.assertContains(detail_response, 'Attending international academic conference.')
+
+    # --- 8. Staff Management ---
+
+    def test_hod_staff_management_view(self):
+        """HOD can view faculty staff directory with assigned student counts."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/staff/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Prof. Mentor Faculty')
+        self.assertContains(response, 'Prof. Class Teacher')
+        self.assertContains(response, 'MCA-MEN-01')
+
+    # --- 9. Academic Calendar Management ---
+
+    def test_hod_academic_calendar_crud(self):
+        """HOD can publish and delete academic calendar events."""
+        self.client.login(username='hod_user', password='Password@123')
+
+        # Publish new milestone
+        today = datetime.date.today()
+        post_response = self.client.post('/staff/hod/calendar/', {
+            'title': 'Mid-Semester Examinations',
+            'event_type': 'EXAM',
+            'department': self.dept.pk,
+            'start_date': (today + datetime.timedelta(days=15)).strftime('%Y-%m-%d'),
+            'end_date': (today + datetime.timedelta(days=20)).strftime('%Y-%m-%d'),
+            'description': 'Units 1-3 evaluation.',
+        }, follow=True)
+
+        self.assertContains(post_response, 'published successfully')
+        event = AcademicCalendar.objects.filter(title='Mid-Semester Examinations').first()
+        self.assertIsNotNone(event)
+        self.assertEqual(event.maintained_by, self.hod_user)
+
+        # Delete milestone
+        del_response = self.client.post(f'/staff/hod/calendar/{event.pk}/delete/', follow=True)
+        self.assertContains(del_response, 'deleted from academic calendar')
+        self.assertFalse(AcademicCalendar.objects.filter(pk=event.pk).exists())
+
+    # --- 10. Attendance Management ---
+
+    def test_hod_attendance_management_and_adjustment(self):
+        """HOD can monitor attendance, view low attendance filter, and adjust figures."""
+        self.client.login(username='hod_user', password='Password@123')
+
+        # List with low attendance filter
+        response = self.client.get('/staff/hod/attendance/?low_only=1')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '263101')
+        self.assertContains(response, 'Low Attendance (&lt;75%)')
+
+        # Edit attendance
+        edit_response = self.client.post(f'/staff/hod/attendance/{self.attendance.pk}/edit/', {
+            'total_classes': 100,
+            'attended_classes': 80,  # Adjusted to 80% (now >= 75%)
+        }, follow=True)
+
+        self.assertContains(edit_response, 'updated successfully (80.0%)')
+        self.attendance.refresh_from_db()
+        self.assertEqual(self.attendance.attended_classes, 80)
+        self.assertFalse(self.attendance.is_low_attendance)
+
+    # --- 11. Reports & Analytics ---
+
+    def test_hod_reports_view(self):
+        """HOD reports renders analytics, status breakdown, and section stats."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/reports/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Application Status Pipeline')
+        self.assertContains(response, 'Leave Type Distribution')
+        self.assertContains(response, 'Rejection Stage Breakdown')
+        self.assertContains(response, 'Section A')
+
+    # --- 12. Security & Role Permissions ---
+
+    def test_non_hod_users_cannot_access_hod_dashboard(self):
+        """Students, Mentors, and Class Teachers receive 403 on HOD routes."""
+        for username in ['student_user', 'mentor_user', 'teacher_user']:
+            self.client.login(username=username, password='Password@123')
+
+            res_overview = self.client.get('/staff/hod/')
+            self.assertEqual(res_overview.status_code, 403, f"{username} should be blocked from /staff/hod/")
+
+            res_pending = self.client.get('/staff/hod/pending/')
+            self.assertEqual(res_pending.status_code, 403, f"{username} should be blocked from /staff/hod/pending/")
+
+            res_students = self.client.get('/staff/hod/students/')
+            self.assertEqual(res_students.status_code, 403, f"{username} should be blocked from /staff/hod/students/")
+
+            res_calendar = self.client.get('/staff/hod/calendar/')
+            self.assertEqual(res_calendar.status_code, 403, f"{username} should be blocked from /staff/hod/calendar/")
+
+            res_reports = self.client.get('/staff/hod/reports/')
+            self.assertEqual(res_reports.status_code, 403, f"{username} should be blocked from /staff/hod/reports/")
+
 
 

@@ -1,0 +1,150 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Student {{ student_profile.roll_number }} – LeaveEase{% endblock %}
+{% block page_title %}Student Profile: {{ student_profile.user.get_full_name }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'staff:hod_students' %}" class="btn btn--outline btn--sm">&larr; Back to Student Directory</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px; margin-bottom: 24px;">
+
+    <!-- Left Column: Academic & Enrollment Information -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <div class="card">
+            <h3 class="card__title">Academic Information</h3>
+
+            <div class="form-group">
+                <label>Full Name</label>
+                <p style="font-size: 1.1rem; font-weight: 700; color: var(--color-gray-900);">
+                    {{ student_profile.user.get_full_name }}
+                </p>
+            </div>
+
+            <div class="form-group">
+                <label>Roll Number</label>
+                <p><code>{{ student_profile.roll_number }}</code></p>
+            </div>
+
+            <div class="form-group">
+                <label>Email Address</label>
+                <p>{{ student_profile.user.email|default:"Not Provided" }}</p>
+            </div>
+
+            <div class="form-group">
+                <label>WhatsApp Number</label>
+                <p>{{ student_profile.whatsapp_number }}</p>
+            </div>
+
+            <div class="form-group">
+                <label>Department</label>
+                <p>{{ student_profile.department.name }} ({{ student_profile.department.code }})</p>
+            </div>
+
+            <div class="form-group">
+                <label>Batch &amp; Section</label>
+                <p>{{ student_profile.batch }} &bull; Section {{ student_profile.section }}</p>
+            </div>
+
+            <div class="form-group">
+                <label>Assigned Mentor</label>
+                <p>{{ student_profile.mentor.get_full_name|default:"Not Assigned" }}</p>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label>Assigned Class Teacher</label>
+                <p>{{ student_profile.class_teacher.get_full_name|default:"Not Assigned" }}</p>
+            </div>
+        </div>
+
+        <!-- Attendance Card -->
+        <div class="card" style="border-left: 4px solid {% if attendance and attendance.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+            <h3 class="card__title">Attendance Standing</h3>
+            {% if attendance %}
+                <div style="display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px;">
+                    <span style="font-size: 2rem; font-weight: 800; color: {% if attendance.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                        {{ attendance.percentage }}%
+                    </span>
+                    <span style="color: var(--color-gray-500); font-size: 0.9rem;">
+                        ({{ attendance.attended_classes }}/{{ attendance.total_classes }} classes)
+                    </span>
+                </div>
+
+                {% if attendance.is_low_attendance %}
+                <div class="alert alert--danger" style="margin-bottom: 12px;">
+                    <strong>&#9888; Warning:</strong> Attendance is strictly below the minimum institutional 75% requirement.
+                </div>
+                {% endif %}
+
+                <a href="{% url 'staff:hod_attendance_edit' attendance.pk %}" class="btn btn--outline btn--sm">
+                    Adjust Attendance Figures &rarr;
+                </a>
+            {% else %}
+                <p style="color: var(--color-gray-500); margin: 0;">No attendance record tracked for this student.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Right Column: Leave Applications Record -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 class="card__title" style="margin: 0;">All Leave Applications ({{ applications.count }})</h3>
+        </div>
+
+        {% if applications %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>App ID</th>
+                        <th>Type</th>
+                        <th>Dates</th>
+                        <th>Duration</th>
+                        <th>Reason</th>
+                        <th>Submitted</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for app in applications %}
+                    <tr>
+                        <td><strong>#{{ app.id }}</strong></td>
+                        <td>{{ app.get_leave_type_display }}</td>
+                        <td><small>{{ app.from_date|date:"d M" }} &ndash; {{ app.to_date|date:"d M Y" }}</small></td>
+                        <td>{{ app.total_days }}d</td>
+                        <td>
+                            <span title="{{ app.reason }}" style="display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem;">
+                                {{ app.reason }}
+                            </span>
+                        </td>
+                        <td><small>{{ app.created_at|date:"d M Y" }}</small></td>
+                        <td>
+                            {% if app.status == 'APPROVED' %}
+                                <span class="badge badge--approved">Approved</span>
+                            {% elif app.status == 'REJECTED' %}
+                                <span class="badge badge--rejected">Rejected</span>
+                            {% else %}
+                                <span class="badge badge--pending">{{ app.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'staff:hod_application_detail' app.pk %}" class="btn btn--outline btn--sm">
+                                View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p style="color: var(--color-gray-500); padding: 24px 0; text-align: center;">
+            This student has not submitted any leave applications yet.
+        </p>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

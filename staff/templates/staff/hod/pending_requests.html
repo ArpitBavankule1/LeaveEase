@@ -1,0 +1,134 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Pending Final Approvals – LeaveEase{% endblock %}
+{% block page_title %}Pending Final Approvals (Stage 3: Head of Department){% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
+                Leave Applications Awaiting Final HOD Approval
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                All applications listed below have already been approved by both the student's Mentor and Class Teacher.
+            </p>
+        </div>
+        <span class="badge badge--pending" style="font-size: 0.9rem; padding: 6px 14px;">
+            {{ total_count }} Pending Decision
+        </span>
+    </div>
+
+    <!-- Filter Form -->
+    <form method="get" action="" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 1; min-width: 200px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search by Student / Roll No</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. 263101, John Doe..." class="form-input" style="width: 100%;">
+        </div>
+        <div style="width: 160px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Section</label>
+            <select name="section" class="form-select" style="width: 100%;">
+                <option value="">All Sections</option>
+                <option value="A" {% if section_filter == 'A' %}selected{% endif %}>Section A</option>
+                <option value="B" {% if section_filter == 'B' %}selected{% endif %}>Section B</option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn--primary">Filter</button>
+            {% if search_query or section_filter %}
+                <a href="{% url 'staff:hod_pending' %}" class="btn btn--outline" style="margin-left: 6px;">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{% if applications %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>App ID</th>
+                    <th>Student Name</th>
+                    <th>Roll Number</th>
+                    <th>Section</th>
+                    <th>Leave Type</th>
+                    <th>Duration</th>
+                    <th>Dates</th>
+                    <th>Reason</th>
+                    <th>Mentor Status</th>
+                    <th>Class Teacher</th>
+                    <th>Documents</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in applications %}
+                <tr>
+                    <td><strong>#{{ app.id }}</strong></td>
+                    <td>
+                        <strong>{{ app.student.user.get_full_name }}</strong>
+                        {% if app.student.attendance_record and app.student.attendance_record.is_low_attendance %}
+                            <span class="badge badge--rejected" style="font-size: 0.65rem; display: block; margin-top: 2px;">
+                                &lt;75% Attn ({{ app.student.attendance_record.percentage }}%)
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td><code>{{ app.student.roll_number }}</code></td>
+                    <td>Sec {{ app.student.section }}</td>
+                    <td>
+                        <span class="badge badge--info">{{ app.get_leave_type_display }}</span>
+                    </td>
+                    <td><strong>{{ app.total_days }} day(s)</strong></td>
+                    <td>
+                        <span style="font-size: 0.85rem;">{{ app.from_date|date:"d M" }} &ndash; {{ app.to_date|date:"d M Y" }}</span>
+                    </td>
+                    <td>
+                        <span title="{{ app.reason }}" style="display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem;">
+                            {{ app.reason }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge badge--approved" title="Stage 1 Approved">&#10003; Approved</span>
+                    </td>
+                    <td>
+                        <span class="badge badge--approved" title="Stage 2 Approved">&#10003; Approved</span>
+                    </td>
+                    <td>
+                        {% if app.documents.all %}
+                            <span style="color: var(--color-primary); font-size: 0.85rem; font-weight: 600;">
+                                &#128196; {{ app.documents.count }} file(s)
+                            </span>
+                        {% else %}
+                            <span style="color: var(--color-gray-500); font-size: 0.85rem;">None</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span style="font-size: 0.8rem; color: var(--color-gray-500);">{{ app.created_at|date:"d M, h:i A" }}</span>
+                    </td>
+                    <td>
+                        <span class="badge badge--pending">Pending HOD</span>
+                    </td>
+                    <td>
+                        <a href="{% url 'staff:hod_application_detail' app.pk %}" class="btn btn--primary btn--sm">
+                            Review &amp; Decide
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 48px 24px;">
+    <div style="font-size: 3rem; margin-bottom: 12px; color: var(--color-success);">&#10003;</div>
+    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 8px;">No Pending Final Approvals</h3>
+    <p style="color: var(--color-gray-500); max-width: 500px; margin: 0 auto;">
+        All leave requests submitted by students have been acted upon, or are currently in Stage 1 (Mentor) or Stage 2 (Class Teacher) review.
+    </p>
+</div>
+{% endif %}
+{% endblock %}

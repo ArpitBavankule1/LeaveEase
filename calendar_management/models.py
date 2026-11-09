@@ -65,5 +65,10 @@ class AcademicCalendar(models.Model):
         super().clean()
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValidationError({'end_date': 'End Date cannot be earlier than Start Date.'})
-        if self.maintained_by and getattr(self.maintained_by, 'role', None) != 'HOD':
+        from django.core.exceptions import ObjectDoesNotExist
+        try:
+            maintained_by = self.maintained_by
+        except (ObjectDoesNotExist, AttributeError):
+            maintained_by = None
+        if maintained_by and getattr(maintained_by, 'role', None) != 'HOD':
             raise ValidationError({'maintained_by': 'Academic calendar schedules must be maintained by an HOD authority.'})

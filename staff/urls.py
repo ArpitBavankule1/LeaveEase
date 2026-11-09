@@ -35,6 +35,21 @@ urlpatterns = [
     path('teacher/students/<int:pk>/', views.teacher_student_detail, name='teacher_student_detail'),
     path('teacher/application/<int:pk>/', views.teacher_application_detail, name='teacher_application_detail'),
 
+    # HOD Dashboard Routes (9 Core Sections & Detail/Edit Views)
+    path('hod/', views.hod_overview, name='hod_overview'),
+    path('hod/pending/', views.hod_pending_requests, name='hod_pending'),
+    path('hod/approved/', views.hod_approved_requests, name='hod_approved'),
+    path('hod/rejected/', views.hod_rejected_requests, name='hod_rejected'),
+    path('hod/application/<int:pk>/', views.hod_application_detail, name='hod_application_detail'),
+    path('hod/students/', views.hod_student_management, name='hod_students'),
+    path('hod/students/<int:pk>/', views.hod_student_detail, name='hod_student_detail'),
+    path('hod/staff/', views.hod_staff_management, name='hod_staff'),
+    path('hod/calendar/', views.hod_calendar, name='hod_calendar'),
+    path('hod/calendar/<int:pk>/delete/', views.hod_calendar_delete, name='hod_calendar_delete'),
+    path('hod/attendance/', views.hod_attendance, name='hod_attendance'),
+    path('hod/attendance/<int:pk>/edit/', views.hod_attendance_edit, name='hod_attendance_edit'),
+    path('hod/reports/', views.hod_reports, name='hod_reports'),
+
     # Secure proof document download
     path('document/<int:pk>/download/', views.download_document, name='download_document'),
 ]

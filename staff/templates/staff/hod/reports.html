@@ -1,0 +1,175 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Reports & Analytics – LeaveEase{% endblock %}
+{% block page_title %}Department Leave Analytics &amp; Reports{% endblock %}
+
+{% block content %}
+<!-- Top Metrics Summary Cards -->
+<div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div class="card stat-card" style="border-left: 4px solid var(--color-primary);">
+        <span class="stat-card__label">Total Applications</span>
+        <span class="stat-card__value" style="color: var(--color-primary);">{{ total_apps }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">All time department volume</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid var(--color-success);">
+        <span class="stat-card__label">Final Approval Rate</span>
+        <span class="stat-card__value" style="color: var(--color-success);">{{ pct_approved }}%</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">{{ approved_count }} approved requests</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid var(--color-danger);">
+        <span class="stat-card__label">Rejection Rate</span>
+        <span class="stat-card__value" style="color: var(--color-danger);">{{ pct_rejected }}%</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">{{ rejected_count }} rejected requests</small>
+    </div>
+
+    <div class="card stat-card" style="border-left: 4px solid var(--color-warning);">
+        <span class="stat-card__label">In-Flight / Pending</span>
+        <span class="stat-card__value" style="color: var(--color-warning);">{{ pct_pending }}%</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Across Stages 1, 2, and 3</small>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px;">
+
+    <!-- Left Column 1: Approval Status Pipeline Distribution -->
+    <div class="card">
+        <h3 class="card__title" style="margin-bottom: 16px;">Application Status Pipeline</h3>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+                    <span>Stage 1: Pending Mentor Review</span>
+                    <strong>{{ pending_mentor }}</strong>
+                </div>
+                <div style="background: var(--color-gray-200); border-radius: 4px; height: 10px; overflow: hidden;">
+                    <div style="background: #17a2b8; height: 100%; width: {% if total_apps %}{% widthratio pending_mentor total_apps 100 %}{% else %}0{% endif %}%;"></div>
+                </div>
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+                    <span>Stage 2: Pending Class Teacher Recommendation</span>
+                    <strong>{{ pending_teacher }}</strong>
+                </div>
+                <div style="background: var(--color-gray-200); border-radius: 4px; height: 10px; overflow: hidden;">
+                    <div style="background: var(--color-primary); height: 100%; width: {% if total_apps %}{% widthratio pending_teacher total_apps 100 %}{% else %}0{% endif %}%;"></div>
+                </div>
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+                    <span>Stage 3: Pending Final HOD Decision</span>
+                    <strong>{{ pending_hod }}</strong>
+                </div>
+                <div style="background: var(--color-gray-200); border-radius: 4px; height: 10px; overflow: hidden;">
+                    <div style="background: var(--color-warning); height: 100%; width: {% if total_apps %}{% widthratio pending_hod total_apps 100 %}{% else %}0{% endif %}%;"></div>
+                </div>
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+                    <span>Final Approved Applications</span>
+                    <strong style="color: var(--color-success);">{{ approved_count }}</strong>
+                </div>
+                <div style="background: var(--color-gray-200); border-radius: 4px; height: 10px; overflow: hidden;">
+                    <div style="background: var(--color-success); height: 100%; width: {{ pct_approved }}%;"></div>
+                </div>
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+                    <span>Halted / Rejected Applications</span>
+                    <strong style="color: var(--color-danger);">{{ rejected_count }}</strong>
+                </div>
+                <div style="background: var(--color-gray-200); border-radius: 4px; height: 10px; overflow: hidden;">
+                    <div style="background: var(--color-danger); height: 100%; width: {{ pct_rejected }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column 1: Leave Type & Rejection Analysis -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+
+        <!-- Leave Type Breakdown -->
+        <div class="card">
+            <h3 class="card__title" style="margin-bottom: 16px;">Leave Type Distribution</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 14px; text-align: center;">
+                    <span style="font-size: 0.8rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600; display: block;">Full Day Leaves</span>
+                    <span style="font-size: 1.8rem; font-weight: 800; color: var(--color-primary); display: block; margin: 4px 0;">
+                        {{ full_day_count }}
+                    </span>
+                    <span style="font-size: 0.85rem; color: var(--color-gray-500);">{{ pct_full_day }}% of total</span>
+                </div>
+
+                <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 14px; text-align: center;">
+                    <span style="font-size: 0.8rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 600; display: block;">Half Day Leaves</span>
+                    <span style="font-size: 1.8rem; font-weight: 800; color: #6f42c1; display: block; margin: 4px 0;">
+                        {{ half_day_count }}
+                    </span>
+                    <span style="font-size: 0.85rem; color: var(--color-gray-500);">{{ pct_half_day }}% of total</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rejection Stage Breakdown -->
+        <div class="card">
+            <h3 class="card__title" style="margin-bottom: 14px;">Rejection Stage Breakdown</h3>
+            <div style="display: flex; justify-content: space-between; gap: 10px;">
+                <div style="flex: 1; text-align: center; border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 10px;">
+                    <span style="font-size: 0.75rem; color: var(--color-gray-500); display: block;">Mentor Stage</span>
+                    <strong style="font-size: 1.3rem; color: var(--color-danger);">{{ rej_mentor }}</strong>
+                </div>
+                <div style="flex: 1; text-align: center; border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 10px;">
+                    <span style="font-size: 0.75rem; color: var(--color-gray-500); display: block;">Teacher Stage</span>
+                    <strong style="font-size: 1.3rem; color: var(--color-danger);">{{ rej_teacher }}</strong>
+                </div>
+                <div style="flex: 1; text-align: center; border: 1px solid var(--color-gray-200); border-radius: var(--border-radius); padding: 10px;">
+                    <span style="font-size: 0.75rem; color: var(--color-gray-500); display: block;">HOD Stage</span>
+                    <strong style="font-size: 1.3rem; color: var(--color-danger);">{{ rej_hod }}</strong>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Section-Wise Breakdown -->
+<div class="card">
+    <h3 class="card__title" style="margin-bottom: 14px;">Section-Wise Leave Volume &amp; Approval Comparison</h3>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Section</th>
+                    <th>Total Requests</th>
+                    <th>Approved</th>
+                    <th>Rejected</th>
+                    <th>In-Flight Pending</th>
+                    <th>Approval Rate %</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in section_stats %}
+                <tr>
+                    <td><strong>Section {{ st.section }}</strong></td>
+                    <td><strong>{{ st.total }}</strong></td>
+                    <td><span class="badge badge--approved">{{ st.approved }}</span></td>
+                    <td><span class="badge badge--rejected">{{ st.rejected }}</span></td>
+                    <td><span class="badge badge--pending">{{ st.pending }}</span></td>
+                    <td>
+                        <strong style="color: {% if st.approval_rate >= 75 %}var(--color-success){% else %}var(--color-warning){% endif %};">
+                            {{ st.approval_rate }}%
+                        </strong>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Staff Management – LeaveEase{% endblock %}
+{% block page_title %}Faculty Staff Management{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
+                Department Faculty Directory
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                Overview of Mentors (Stage 1) and Class Teachers (Stage 2) with assigned student counts.
+            </p>
+        </div>
+        <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
+            {{ total_count }} Faculty Members
+        </span>
+    </div>
+
+    <!-- Filter Form -->
+    <form method="get" action="" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 1; min-width: 200px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search Faculty</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. Dr. Jane, username..." class="form-input" style="width: 100%;">
+        </div>
+        <div style="width: 180px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Authority Role</label>
+            <select name="role" class="form-select" style="width: 100%;">
+                <option value="">All Roles</option>
+                <option value="MENTOR" {% if role_filter == 'MENTOR' %}selected{% endif %}>Mentor</option>
+                <option value="CLASS_TEACHER" {% if role_filter == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn--primary">Filter</button>
+            {% if search_query or role_filter %}
+                <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline" style="margin-left: 6px;">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{% if faculty_members %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Faculty Name</th>
+                    <th>Username</th>
+                    <th>Email Address</th>
+                    <th>Role</th>
+                    <th>Designation</th>
+                    <th>Department</th>
+                    <th>Staff ID</th>
+                    <th>Assigned Mentees</th>
+                    <th>Assigned Class Students</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in faculty_members %}
+                <tr>
+                    <td><strong>{{ f.get_full_name|default:f.username }}</strong></td>
+                    <td><code>{{ f.username }}</code></td>
+                    <td>{{ f.email|default:"Not Provided" }}</td>
+                    <td>
+                        {% if f.role == 'MENTOR' %}
+                            <span class="badge badge--info">Mentor</span>
+                        {% elif f.role == 'CLASS_TEACHER' %}
+                            <span class="badge badge--primary">Class Teacher</span>
+                        {% else %}
+                            <span class="badge">{{ f.get_role_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ f.staff_profile.designation|default:"Faculty" }}</td>
+                    <td>{{ f.staff_profile.department.name|default:"MCA" }}</td>
+                    <td><code>{{ f.staff_profile.staff_id|default:"-" }}</code></td>
+                    <td>
+                        <span style="font-weight: 700; color: var(--color-primary);">
+                            {{ f.mentee_count }}
+                        </span>
+                        <small style="color: var(--color-gray-500);">mentees</small>
+                    </td>
+                    <td>
+                        <span style="font-weight: 700; color: var(--color-primary);">
+                            {{ f.class_student_count }}
+                        </span>
+                        <small style="color: var(--color-gray-500);">students</small>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 48px 24px; color: var(--color-gray-500);">
+    <p style="font-size: 1.1rem; margin-bottom: 6px;">No faculty staff found matching the criteria.</p>
+</div>
+{% endif %}
+{% endblock %}

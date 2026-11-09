@@ -1,0 +1,118 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Student Management – LeaveEase{% endblock %}
+{% block page_title %}Student Management Directory{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
+                Department Enrolled Student Directory
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                Complete academic roster including assigned mentors, class teachers, attendance rates, and leave volume.
+            </p>
+        </div>
+        <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
+            {{ total_count }} Enrolled Students
+        </span>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="get" action="" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 1; min-width: 200px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search by Name or Roll No</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. 263101, Smith..." class="form-input" style="width: 100%;">
+        </div>
+        <div style="width: 150px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Batch</label>
+            <select name="batch" class="form-select" style="width: 100%;">
+                <option value="">All Batches</option>
+                {% for b in batches %}
+                    <option value="{{ b }}" {% if batch_filter == b %}selected{% endif %}>{{ b }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="width: 140px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Section</label>
+            <select name="section" class="form-select" style="width: 100%;">
+                <option value="">All Sections</option>
+                {% for s in sections %}
+                    <option value="{{ s }}" {% if section_filter == s %}selected{% endif %}>Section {{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn--primary">Filter</button>
+            {% if search_query or batch_filter or section_filter %}
+                <a href="{% url 'staff:hod_students' %}" class="btn btn--outline" style="margin-left: 6px;">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{% if students %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Roll Number</th>
+                    <th>Student Full Name</th>
+                    <th>Batch</th>
+                    <th>Section</th>
+                    <th>WhatsApp Contact</th>
+                    <th>Assigned Mentor</th>
+                    <th>Assigned Class Teacher</th>
+                    <th>Attendance</th>
+                    <th>Total Leaves</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in students %}
+                <tr>
+                    <td><code>{{ st.roll_number }}</code></td>
+                    <td><strong>{{ st.user.get_full_name }}</strong></td>
+                    <td>{{ st.batch }}</td>
+                    <td>Section {{ st.section }}</td>
+                    <td>{{ st.whatsapp_number }}</td>
+                    <td>
+                        <small>{{ st.mentor.get_full_name|default:"Not Assigned" }}</small>
+                    </td>
+                    <td>
+                        <small>{{ st.class_teacher.get_full_name|default:"Not Assigned" }}</small>
+                    </td>
+                    <td>
+                        {% if st.attendance_record %}
+                            <span style="font-weight: 700; color: {% if st.attendance_record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                                {{ st.attendance_record.percentage }}%
+                            </span>
+                            {% if st.attendance_record.is_low_attendance %}
+                                <span class="badge badge--rejected" style="font-size: 0.65rem; margin-left: 4px;">&lt;75%</span>
+                            {% endif %}
+                        {% else %}
+                            <span style="color: var(--color-gray-500); font-size: 0.85rem;">N/A</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge badge--info">{{ st.leave_applications.count }}</span>
+                    </td>
+                    <td>
+                        <a href="{% url 'staff:hod_student_detail' st.pk %}" class="btn btn--outline btn--sm">
+                            View Profile
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 48px 24px; color: var(--color-gray-500);">
+    <p style="font-size: 1.1rem; margin-bottom: 6px;">No students match the current criteria.</p>
+</div>
+{% endif %}
+{% endblock %}

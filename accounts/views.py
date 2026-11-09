@@ -152,14 +152,8 @@ def class_teacher_dashboard(request):
 @login_required
 @role_required(User.Role.HOD)
 def hod_dashboard(request):
-    """Dashboard view restricted to HOD (Head of Department / Admin)."""
-    user = request.user
-    profile = getattr(user, 'staff_profile', None)
-    context = {
-        'user': user,
-        'profile': profile,
-    }
-    return render(request, 'accounts/dashboard_hod.html', context)
+    """Dashboard view restricted to HOD (routes to complete HOD Dashboard)."""
+    return redirect('staff:hod_overview')
 
 
 # ---------------------------------------------------------------------------
