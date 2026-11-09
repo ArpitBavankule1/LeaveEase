@@ -1,0 +1,140 @@
+{% extends "attendance/base_attendance.html" %}
+
+{% block title %}Record Daily Attendance – LeaveEase{% endblock %}
+{% block page_title %}Record Student Attendance{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
+                Daily Attendance Logger
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                Record or update student attendance for a given teaching date. Enforces strict duplicate prevention.
+            </p>
+        </div>
+        <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
+            Target Date: {{ target_date_obj|date:"l, d F Y" }}
+        </span>
+    </div>
+
+    <!-- Date & Section Selector Form -->
+    <form method="get" action="" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="width: 180px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Attendance Date</label>
+            <input type="date" name="date" value="{{ target_date }}" class="form-input" style="width: 100%;">
+        </div>
+        <div style="width: 160px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Section</label>
+            <select name="section" class="form-select" style="width: 100%;">
+                <option value="">All Sections</option>
+                {% for s in sections %}
+                    <option value="{{ s }}" {% if section_filter == s %}selected{% endif %}>Section {{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn--primary">Load Roster</button>
+            <a href="{% url 'attendance:record_attendance' %}" class="btn btn--outline" style="margin-left: 6px;">Today</a>
+        </div>
+    </form>
+</div>
+
+<!-- Attendance Form -->
+<form method="post" action="">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_attendance">
+    <input type="hidden" name="date" value="{{ target_date }}">
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+            <h3 class="card__title" style="margin: 0;">
+                Students Roster ({{ total_count }}) &bull; {{ target_date_obj|date:"d M Y" }}
+            </h3>
+            <span style="font-size: 0.85rem; color: var(--color-gray-500);">
+                Select status for each student and click "Save Daily Attendance".
+            </span>
+        </div>
+
+        {% if student_rows %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Roll Number</th>
+                        <th>Student Name</th>
+                        <th>Section</th>
+                        <th style="min-width: 280px;">Attendance Status</th>
+                        <th>Remarks / Notes</th>
+                        <th>Standing</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in student_rows %}
+                    <tr>
+                        <td><code>{{ row.student.roll_number }}</code></td>
+                        <td>
+                            <strong>{{ row.student.user.get_full_name }}</strong>
+                            {% if row.existing_entry %}
+                                <small style="display: block; color: var(--color-gray-500); font-size: 0.75rem;">
+                                    Already logged: {{ row.existing_entry.get_status_display }}
+                                </small>
+                            {% endif %}
+                        </td>
+                        <td>Section {{ row.student.section }}</td>
+                        <td>
+                            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 0.85rem; color: #0d9e5f; font-weight: 600;">
+                                    <input type="radio" name="status_{{ row.student.id }}" value="PRESENT" {% if row.status == 'PRESENT' %}checked{% endif %}>
+                                    Present
+                                </label>
+
+                                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 0.85rem; color: #d93025; font-weight: 600;">
+                                    <input type="radio" name="status_{{ row.student.id }}" value="ABSENT" {% if row.status == 'ABSENT' %}checked{% endif %}>
+                                    Absent
+                                </label>
+
+                                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 0.85rem; color: #1a73e8; font-weight: 600;">
+                                    <input type="radio" name="status_{{ row.student.id }}" value="ON_LEAVE" {% if row.status == 'ON_LEAVE' %}checked{% endif %}>
+                                    On Leave
+                                </label>
+
+                                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 0.85rem; color: #f9ab00; font-weight: 600;">
+                                    <input type="radio" name="status_{{ row.student.id }}" value="HALF_DAY" {% if row.status == 'HALF_DAY' %}checked{% endif %}>
+                                    Half Day
+                                </label>
+                            </div>
+                        </td>
+                        <td>
+                            <input type="text" name="remarks_{{ row.student.id }}" value="{{ row.remarks }}" placeholder="Optional notes" class="form-input" style="padding: 4px 8px; font-size: 0.85rem;">
+                        </td>
+                        <td>
+                            {% if row.student.attendance_record %}
+                                <span style="font-weight: 700; color: {% if row.student.attendance_record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                                    {{ row.student.attendance_record.percentage }}%
+                                </span>
+                            {% else %}
+                                <span style="color: var(--color-gray-500);">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div style="margin-top: 24px; display: flex; justify-content: flex-end; gap: 12px;">
+            <a href="{% url 'attendance:overview' %}" class="btn btn--outline">Cancel</a>
+            <button type="submit" class="btn btn--primary" style="padding: 10px 24px; font-weight: 700;">
+                &#10003; Save Daily Attendance (No Duplicates)
+            </button>
+        </div>
+        {% else %}
+        <p style="text-align: center; color: var(--color-gray-500); padding: 36px 0;">
+            No enrolled students found matching the selected filter criteria.
+        </p>
+        {% endif %}
+    </div>
+</form>
+{% endblock %}

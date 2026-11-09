@@ -1,0 +1,57 @@
+{% extends "calendar_management/base_calendar.html" %}
+
+{% block title %}Institutional Holidays – LeaveEase{% endblock %}
+{% block page_title %}Institutional Holiday Calendar{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
+                Official Institutional Holidays
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                Declared national, festival, and institutional holidays.
+            </p>
+        </div>
+        <span class="badge badge--success" style="font-size: 0.9rem; padding: 6px 14px;">
+            {{ total_count }} Holidays
+        </span>
+    </div>
+</div>
+
+<div class="card">
+    {% if entries %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Day Type</th>
+                    <th>Holiday Information</th>
+                    <th>Description</th>
+                    <th>Department Scope</th>
+                    <th>Maintained By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in entries %}
+                <tr>
+                    <td><strong>{{ ev.calendar_date|default:ev.start_date|date:"l, d M Y" }}</strong></td>
+                    <td><span class="badge badge--success">Holiday</span></td>
+                    <td><strong style="color: #0d9e5f;">&#127881; {{ ev.holiday_info|default:ev.title }}</strong></td>
+                    <td>{{ ev.description|default:"Institutional Holiday" }}</td>
+                    <td>{{ ev.department.code|default:"College-Wide" }}</td>
+                    <td><small>{{ ev.maintained_by.get_full_name|default:ev.maintained_by.username }}</small></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--color-gray-500); padding: 36px 0;">
+        No holidays scheduled in the academic calendar yet.
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

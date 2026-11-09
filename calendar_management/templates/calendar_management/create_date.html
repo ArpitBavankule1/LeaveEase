@@ -1,0 +1,85 @@
+{% extends "calendar_management/base_calendar.html" %}
+
+{% block title %}Add Calendar Date – LeaveEase{% endblock %}
+{% block page_title %}Declare Academic Calendar Date{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'calendar_management:overview' %}" class="btn btn--outline btn--sm">&larr; Back to Calendar Overview</a>
+</div>
+
+<div style="max-width: 640px; margin: 0 auto;">
+    <div class="card">
+        <h3 class="card__title" style="margin-bottom: 16px;">Declare New Calendar Date</h3>
+
+        <form method="post" action="">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert--danger" style="margin-bottom: 14px;">
+                {% for error in form.non_field_errors %}
+                    {{ error }}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_calendar_date">Calendar Date *</label>
+                {{ form.calendar_date }}
+                {% for error in form.calendar_date.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_day_type">Day Type *</label>
+                {{ form.day_type }}
+                {% for error in form.day_type.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_holiday_info">Holiday Information</label>
+                {{ form.holiday_info }}
+                {% for error in form.holiday_info.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_teaching_day_info">Teaching Day Information</label>
+                {{ form.teaching_day_info }}
+                {% for error in form.teaching_day_info.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_description">Description / Notes</label>
+                {{ form.description }}
+                {% for error in form.description.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_department">Department</label>
+                {{ form.department }}
+                {% for error in form.department.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-top: 20px;">
+                <button type="submit" class="btn btn--primary" style="flex: 1; padding: 12px; font-weight: 700;">
+                    Save Calendar Date
+                </button>
+                <a href="{% url 'calendar_management:overview' %}" class="btn btn--outline" style="padding: 12px;">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

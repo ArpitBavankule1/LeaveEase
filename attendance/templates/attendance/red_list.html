@@ -1,0 +1,130 @@
+{% extends "attendance/base_attendance.html" %}
+
+{% block title %}Red List (&lt;75% Attendance) – LeaveEase{% endblock %}
+{% block page_title %}Institutional Red List: Attendance Below 75%{% endblock %}
+
+{% block content %}
+<!-- Policy & Formula Alert Banner -->
+<div class="alert alert--danger" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <strong style="font-size: 1.1rem; display: block; margin-bottom: 4px;">
+                &#9888; Mandatory Institutional Policy Notice: Minimum 75% Attendance Requirement
+            </strong>
+            <p style="margin: 0; font-size: 0.9rem;">
+                Students listed on this Red List currently possess cumulative attendance strictly below the mandatory <strong>75.0% threshold</strong>.
+                Formula applied: <code>Attendance Percentage = (Present Days / Teaching Days) &times; 100</code>
+            </p>
+        </div>
+        <span class="badge badge--rejected" style="font-size: 1rem; padding: 8px 16px;">
+            {{ total_red_count }} of {{ total_evaluated }} Students on Red List
+        </span>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card" style="margin-bottom: 24px;">
+    <form method="get" action="" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 1; min-width: 220px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search by Student Name / Roll Number</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. 263101, Alice..." class="form-input" style="width: 100%;">
+        </div>
+        <div style="width: 160px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Filter by Section</label>
+            <select name="section" class="form-select" style="width: 100%;">
+                <option value="">All Sections</option>
+                {% for s in sections %}
+                    <option value="{{ s }}" {% if section_filter == s %}selected{% endif %}>Section {{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn--primary">Filter Red List</button>
+            {% if search_query or section_filter %}
+                <a href="{% url 'attendance:red_list' %}" class="btn btn--outline" style="margin-left: 6px;">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- Red List Table -->
+{% if red_list_students %}
+<div class="card" style="border: 2px solid var(--color-danger);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <h3 class="card__title" style="color: var(--color-danger); margin: 0;">
+            Critical Attendance Deficit Roster
+        </h3>
+        <span style="font-size: 0.85rem; color: var(--color-gray-500);">
+            Ordered by lowest attendance standing first
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr style="background: #fdf2f2;">
+                    <th>Roll Number</th>
+                    <th>Student Full Name</th>
+                    <th>Section</th>
+                    <th>WhatsApp Contact</th>
+                    <th>Assigned Mentor</th>
+                    <th>Present Days</th>
+                    <th>Teaching Days</th>
+                    <th>Attendance %</th>
+                    <th>Shortfall (Deficit Days)</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in red_list_students %}
+                <tr style="background: #fff8f8;">
+                    <td><code>{{ rec.student.roll_number }}</code></td>
+                    <td>
+                        <strong style="color: var(--color-danger);">{{ rec.student.user.get_full_name }}</strong>
+                    </td>
+                    <td>Section {{ rec.student.section }}</td>
+                    <td>
+                        {% if rec.student.whatsapp_number %}
+                            <a href="https://wa.me/{{ rec.student.whatsapp_number|cut:'+'|cut:' ' }}" target="_blank" style="color: #0d9e5f; font-weight: 600;">
+                                &#128222; {{ rec.student.whatsapp_number }}
+                            </a>
+                        {% else %}
+                            <span style="color: var(--color-gray-500);">Not Provided</span>
+                        {% endif %}
+                    </td>
+                    <td><small>{{ rec.student.mentor.get_full_name|default:"Not Assigned" }}</small></td>
+                    <td><strong>{{ rec.present_days }}</strong></td>
+                    <td>{{ rec.teaching_days }}</td>
+                    <td>
+                        <span class="badge badge--rejected" style="font-size: 0.95rem; font-weight: 800;">
+                            {{ rec.percentage }}%
+                        </span>
+                    </td>
+                    <td>
+                        <span style="color: var(--color-danger); font-weight: 700; font-size: 0.85rem;">
+                            +{{ rec.deficit_days }} day(s) needed
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{% url 'attendance:student_detail' rec.student.pk %}" class="btn btn--outline btn--sm">
+                            View Logs
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 48px 24px; color: var(--color-success);">
+    <div style="font-size: 3rem; margin-bottom: 12px;">&#10003;</div>
+    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 6px; color: var(--color-success);">
+        No Students on the Red List
+    </h3>
+    <p style="color: var(--color-gray-500); max-width: 500px; margin: 0 auto;">
+        All evaluated students currently maintain attendance at or above the required 75.0% institutional threshold.
+    </p>
+</div>
+{% endif %}
+{% endblock %}

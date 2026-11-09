@@ -1,0 +1,126 @@
+{% extends "attendance/base_attendance.html" %}
+
+{% block title %}Attendance: {{ student.roll_number }} – LeaveEase{% endblock %}
+{% block page_title %}Student Attendance History: {{ student.user.get_full_name }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'attendance:overview' %}" class="btn btn--outline btn--sm">&larr; Back to Attendance Overview</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px; margin-bottom: 24px;">
+
+    <!-- Left Column: Student Cumulative Standing -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <div class="card">
+            <h3 class="card__title">Student Academic Information</h3>
+            <div class="form-group">
+                <label>Student Name</label>
+                <p style="font-weight: 700; font-size: 1.1rem;">{{ student.user.get_full_name }}</p>
+            </div>
+            <div class="form-group">
+                <label>Roll Number</label>
+                <p><code>{{ student.roll_number }}</code></p>
+            </div>
+            <div class="form-group">
+                <label>Batch &amp; Section</label>
+                <p>{{ student.batch }} &bull; Section {{ student.section }}</p>
+            </div>
+            <div class="form-group">
+                <label>WhatsApp Contact</label>
+                <p>{{ student.whatsapp_number }}</p>
+            </div>
+            <div class="form-group">
+                <label>Assigned Mentor</label>
+                <p>{{ student.mentor.get_full_name|default:"Not Assigned" }}</p>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label>Assigned Class Teacher</label>
+                <p>{{ student.class_teacher.get_full_name|default:"Not Assigned" }}</p>
+            </div>
+        </div>
+
+        <div class="card" style="border-left: 4px solid {% if record and record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+            <h3 class="card__title">Cumulative Attendance Standing</h3>
+            {% if record %}
+                <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px;">
+                    <span style="font-size: 2.2rem; font-weight: 800; color: {% if record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                        {{ record.percentage }}%
+                    </span>
+                    <span style="color: var(--color-gray-500); font-size: 0.9rem;">
+                        ({{ record.present_days }} present / {{ record.teaching_days }} teaching days)
+                    </span>
+                </div>
+
+                {% if record.is_low_attendance %}
+                    <div class="alert alert--danger" style="margin-bottom: 12px; font-size: 0.85rem;">
+                        <strong>&#9888; Red List Active:</strong> Student requires at least <strong>+{{ record.deficit_days }} additional present day(s)</strong> to regain the minimum 75.0% threshold.
+                    </div>
+                {% else %}
+                    <span class="badge badge--approved" style="margin-bottom: 12px; display: inline-block;">
+                        &#10003; Minimum 75% Requirement Satisfied
+                    </span>
+                {% endif %}
+
+                {% if request.user.is_hod %}
+                <div style="margin-top: 14px;">
+                    <a href="{% url 'staff:hod_attendance_edit' record.pk %}" class="btn btn--outline btn--sm">
+                        Adjust Figures &rarr;
+                    </a>
+                </div>
+                {% endif %}
+            {% else %}
+                <p style="color: var(--color-gray-500); margin: 0;">No cumulative attendance record initialized.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Right Column: Day-by-Day Attendance History -->
+    <div class="card">
+        <h3 class="card__title" style="margin-bottom: 16px;">Daily Attendance Logs ({{ total_logs }})</h3>
+
+        {% if attendance_logs %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Day Status</th>
+                        <th>Recorded By</th>
+                        <th>Remarks / Notes</th>
+                        <th>Logged At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in attendance_logs %}
+                    <tr>
+                        <td><strong>{{ log.date|date:"l, d M Y" }}</strong></td>
+                        <td>
+                            {% if log.status == 'PRESENT' %}
+                                <span class="badge badge--approved">&#10003; Present</span>
+                            {% elif log.status == 'ABSENT' %}
+                                <span class="badge badge--rejected">&#10007; Absent</span>
+                            {% elif log.status == 'ON_LEAVE' %}
+                                <span class="badge badge--info">&#128196; On Approved Leave</span>
+                            {% else %}
+                                <span class="badge badge--pending">{{ log.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td><small>{{ log.recorded_by.get_full_name|default:log.recorded_by.username }}</small></td>
+                        <td><small>{{ log.remarks|default:"-" }}</small></td>
+                        <td><small style="color: var(--color-gray-500);">{{ log.created_at|date:"d M, h:i A" }}</small></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 48px 16px; color: var(--color-gray-500);">
+            <p style="font-size: 1rem; margin-bottom: 6px;">No daily attendance entries recorded for this student yet.</p>
+            <p style="font-size: 0.85rem; margin: 0;">Use "Record Daily Attendance" to log student attendance.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

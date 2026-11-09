@@ -1,0 +1,30 @@
+{% extends "dashboard_base.html" %}
+
+{% block sidebar_nav %}
+{% if request.user.is_hod %}
+    <li><a href="{% url 'staff:hod_overview' %}">&larr; HOD Dashboard</a></li>
+{% elif request.user.is_class_teacher %}
+    <li><a href="{% url 'staff:teacher_overview' %}">&larr; Class Teacher Dashboard</a></li>
+{% elif request.user.is_mentor %}
+    <li><a href="{% url 'staff:mentor_overview' %}">&larr; Mentor Dashboard</a></li>
+{% else %}
+    <li><a href="{% url 'students:overview' %}">&larr; Student Dashboard</a></li>
+{% endif %}
+
+<li style="margin-top: 10px; padding: 4px 16px; font-size: 0.75rem; text-transform: uppercase; color: var(--color-gray-500); font-weight: 700;">
+    Attendance Module
+</li>
+<li><a href="{% url 'attendance:overview' %}" class="{% if active_section == 'attendance_overview' %}active{% endif %}">Attendance Overview</a></li>
+{% if request.user.is_hod or request.user.is_class_teacher %}
+    <li><a href="{% url 'attendance:record_attendance' %}" class="{% if active_section == 'record_attendance' %}active{% endif %}">Record Daily Attendance</a></li>
+{% endif %}
+{% if request.user.is_hod %}
+    <li><a href="{% url 'attendance:manage_teaching_days' %}" class="{% if active_section == 'teaching_days' %}active{% endif %}">Manage Teaching Days</a></li>
+{% endif %}
+<li><a href="{% url 'attendance:red_list' %}" class="{% if active_section == 'red_list' %}active{% endif %}" style="color: var(--color-danger); font-weight: 600;">&#9888; Red List (&lt;75%)</a></li>
+{% if request.user.is_hod or request.user.is_class_teacher %}
+    <li><a href="{% url 'attendance:reports' %}" class="{% if active_section == 'attendance_reports' %}active{% endif %}">Periodic Reports</a></li>
+{% endif %}
+<li><a href="{% url 'calendar_management:overview' %}">Academic Calendar &rarr;</a></li>
+<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
+{% endblock %}

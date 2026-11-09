@@ -1,0 +1,132 @@
+{% extends "attendance/base_attendance.html" %}
+
+{% block title %}Manage Teaching Days – LeaveEase{% endblock %}
+{% block page_title %}Manage Official Teaching Days (HOD){% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-bottom: 24px;">
+
+    <!-- Left Column: Declared Teaching Days Roster -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+            <div>
+                <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0 0 4px 0;">
+                    Declared Teaching Days ({{ total_count }})
+                </h2>
+                <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                    Official instructional dates declared by the Head of Department.
+                </p>
+            </div>
+        </div>
+
+        {% if teaching_days %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Teaching Date</th>
+                        <th>Batch</th>
+                        <th>Section</th>
+                        <th>Curriculum / Description</th>
+                        <th>Declared By</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for td in teaching_days %}
+                    <tr>
+                        <td><strong>{{ td.date|date:"l, d M Y" }}</strong></td>
+                        <td>{{ td.batch|default:"All Batches" }}</td>
+                        <td>
+                            {% if td.section %}
+                                Section {{ td.section }}
+                            {% else %}
+                                <span class="badge">All Sections</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ td.description|default:"Regular Instruction Session" }}</td>
+                        <td><small>{{ td.declared_by.get_full_name|default:td.declared_by.username }}</small></td>
+                        <td>
+                            <form method="post" action="{% url 'attendance:delete_teaching_day' td.pk %}" style="display: inline;" onsubmit="return confirm('Remove this teaching day?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn--outline btn--sm" style="color: var(--color-danger); border-color: var(--color-danger);">
+                                    Delete
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 36px 16px; color: var(--color-gray-500);">
+            <p style="font-size: 1.1rem; margin-bottom: 6px;">No teaching days registered yet.</p>
+            <p style="font-size: 0.85rem; margin: 0;">Use the form to register official instructional teaching dates.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: Declare Teaching Day Form -->
+    <div class="card">
+        <h3 class="card__title" style="margin-bottom: 14px;">Register Teaching Day</h3>
+
+        <form method="post" action="{% url 'attendance:manage_teaching_days' %}">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert--danger" style="margin-bottom: 14px;">
+                {% for error in form.non_field_errors %}
+                    {{ error }}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_date">Teaching Date *</label>
+                {{ form.date }}
+                {% for error in form.date.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_batch">Batch</label>
+                {{ form.batch }}
+                {% for error in form.batch.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_section">Applicable Section</label>
+                {{ form.section }}
+                {% for error in form.section.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_department">Department</label>
+                {{ form.department }}
+                {% for error in form.department.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_description">Session Description / Topic</label>
+                {{ form.description }}
+                {% for error in form.description.errors %}
+                    <small style="color: var(--color-danger); display: block; margin-top: 4px;">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="btn btn--primary" style="width: 100%; padding: 12px; font-weight: 700;">
+                &#10010; Add Teaching Day
+            </button>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

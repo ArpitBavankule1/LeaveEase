@@ -1,0 +1,57 @@
+{% extends "calendar_management/base_calendar.html" %}
+
+{% block title %}Scheduled Teaching Days – LeaveEase{% endblock %}
+{% block page_title %}Scheduled Teaching Days (Academic Calendar){% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
+                Official Teaching Days Schedule
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                All dates designated as active instruction and teaching days.
+            </p>
+        </div>
+        <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
+            {{ total_count }} Teaching Days
+        </span>
+    </div>
+</div>
+
+<div class="card">
+    {% if entries %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Day Type</th>
+                    <th>Description</th>
+                    <th>Teaching Day Information</th>
+                    <th>Department</th>
+                    <th>Maintained By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in entries %}
+                <tr>
+                    <td><strong>{{ ev.calendar_date|default:ev.start_date|date:"l, d M Y" }}</strong></td>
+                    <td><span class="badge badge--primary">{{ ev.get_day_type_display }}</span></td>
+                    <td>{{ ev.title }}</td>
+                    <td>{{ ev.teaching_day_info|default:"Scheduled Teaching Session" }}</td>
+                    <td>{{ ev.department.code|default:"College-Wide" }}</td>
+                    <td><small>{{ ev.maintained_by.get_full_name|default:ev.maintained_by.username }}</small></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--color-gray-500); padding: 36px 0;">
+        No active teaching days found in the academic calendar.
+    </p>
+    {% endif %}
+</div>
+{% endblock %}
