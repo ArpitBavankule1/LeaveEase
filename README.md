@@ -81,7 +81,6 @@ LeaveEase/
 
 ## 🔒 Security Best Practices Implemented
 
-- **No Secrets in Source:** All sensitive credentials loaded from `.env` (git-ignored).
 - **Zero Raw SQL:** Full protection against SQL injection using Django ORM.
 - **CSRF Protection:** Enabled on all POST requests.
 - **Role & Object Access Control:** Reviewers cannot inspect or act on leaves outside their assigned purview.
