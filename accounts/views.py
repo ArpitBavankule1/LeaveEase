@@ -83,15 +83,25 @@ def register_student(request):
     return render(request, 'accounts/register_student.html', {'form': form})
 
 
-@login_required
-@role_required(User.Role.HOD)
 def register_staff(request):
-    """Staff registration — strictly restricted to HOD / Admin."""
+    """
+    Staff / Faculty registration view.
+    Open for faculty self-service registration via the special link beside student registration,
+    as well as for HOD administrative account provisioning.
+    """
+    if request.user.is_authenticated and not request.user.is_hod:
+        return redirect('accounts:dashboard')
+
     form = StaffRegistrationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        messages.success(request, f'Faculty account for {user.get_full_name() or user.username} created successfully.')
-        return redirect('accounts:hod_dashboard')
+        if not request.user.is_authenticated:
+            login(request, user)
+            messages.success(request, f'Registration successful! Welcome to LeaveEase, {user.get_full_name() or user.username}.')
+            return redirect('accounts:dashboard')
+        else:
+            messages.success(request, f'Faculty account for {user.get_full_name() or user.username} created successfully.')
+            return redirect('accounts:hod_dashboard')
 
     return render(request, 'accounts/register_staff.html', {'form': form})
 

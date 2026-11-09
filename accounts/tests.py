@@ -402,7 +402,6 @@ class AuthenticationAndRoleTests(TestCase):
             '/accounts/dashboard/teacher/',
             '/accounts/dashboard/hod/',
             '/accounts/profile/',
-            '/accounts/register/staff/',
         ]
         for url in urls:
             with self.subTest(url=url):
@@ -419,7 +418,6 @@ class AuthenticationAndRoleTests(TestCase):
             '/accounts/dashboard/mentor/',
             '/accounts/dashboard/teacher/',
             '/accounts/dashboard/hod/',
-            '/accounts/register/staff/',
         ]
         for url in forbidden_urls:
             with self.subTest(url=url):
@@ -427,13 +425,12 @@ class AuthenticationAndRoleTests(TestCase):
                 self.assertEqual(response.status_code, 403)
 
     def test_mentor_cannot_access_unauthorized_dashboards(self):
-        """Mentor cannot access Student or HOD dashboard or staff registration."""
+        """Mentor cannot access Student or HOD dashboard."""
         self.client.login(username='mentor_user', password='Password@123')
         forbidden_urls = [
             '/accounts/dashboard/student/',
             '/accounts/dashboard/teacher/',
             '/accounts/dashboard/hod/',
-            '/accounts/register/staff/',
         ]
         for url in forbidden_urls:
             with self.subTest(url=url):
@@ -441,50 +438,58 @@ class AuthenticationAndRoleTests(TestCase):
                 self.assertEqual(response.status_code, 403)
 
     def test_class_teacher_cannot_access_hod_dashboard(self):
-        """Class teacher cannot access HOD dashboard or staff registration."""
+        """Class teacher cannot access HOD dashboard."""
         self.client.login(username='teacher_user', password='Password@123')
         forbidden_urls = [
             '/accounts/dashboard/student/',
             '/accounts/dashboard/hod/',
-            '/accounts/register/staff/',
         ]
         for url in forbidden_urls:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 403)
 
-    def test_hod_can_access_staff_registration(self):
-        """Only HOD can access staff registration."""
-        self.client.login(username='hod_user', password='Password@123')
+    def test_public_staff_registration_accessible_with_roster_options(self):
+        """Staff registration is publicly accessible and provides official faculty roster names."""
         response = self.client.get('/accounts/register/staff/')
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Faculty / Staff Registration')
+        self.assertContains(response, 'Prof. Mrunali Koli')
+        self.assertContains(response, 'Prof. Shivani Dhabadge')
+        self.assertContains(response, 'Prof. Sanjana Pawle')
+        self.assertContains(response, 'Prof. Sakshi Kulkarni')
 
-    def test_hod_can_register_new_staff_successfully(self):
-        """HOD can register a new faculty staff member (Mentor/CT/HOD) via POST."""
-        self.client.login(username='hod_user', password='Password@123')
+    def test_login_page_has_student_and_staff_registration_links(self):
+        """Login page offers side-by-side links for both Student and Staff registration."""
+        response = self.client.get('/accounts/login/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '/accounts/register/')
+        self.assertContains(response, '/accounts/register/staff/')
+        self.assertContains(response, 'Student Registration')
+        self.assertContains(response, 'Staff Registration')
+
+    def test_staff_self_registration_with_roster_selection(self):
+        """Faculty member can register directly by selecting their name from the roster."""
         post_data = {
-            'first_name': 'Mrunali',
-            'last_name': 'Koli',
-            'username': 'mrunali_new',
-            'email': 'mrunali.new@leaveease.edu',
+            'faculty_member': 'mrunali_koli',
+            'username': 'mrunali_prof',
+            'email': 'mrunali.koli@asmedu.org',
             'password': 'Password@123',
             'confirm_password': 'Password@123',
-            'role': User.Role.MENTOR,
-            'department': self.dept.id,
-            'designation': 'Assistant Professor & Mentor',
         }
         response = self.client.post('/accounts/register/staff/', post_data, follow=True)
         self.assertEqual(response.status_code, 200)
 
-        # Verify User was created
-        created_user = User.objects.get(username='mrunali_new')
+        created_user = User.objects.get(username='mrunali_prof')
         self.assertEqual(created_user.role, User.Role.MENTOR)
+        self.assertEqual(created_user.first_name, 'Prof. Mrunali')
+        self.assertEqual(created_user.last_name, 'Koli')
         self.assertTrue(created_user.is_staff)
         self.assertTrue(created_user.check_password('Password@123'))
 
-        # Verify StaffProfile was created and linked
+        # Linked StaffProfile
         self.assertTrue(hasattr(created_user, 'staff_profile'))
-        self.assertEqual(created_user.staff_profile.designation, 'Assistant Professor & Mentor')
+        self.assertEqual(created_user.staff_profile.staff_id, 'MCA-FAC-04')
         self.assertEqual(created_user.staff_profile.department, self.dept)
 
     # --- 6. Inactive User Access Prevention ---

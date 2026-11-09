@@ -50,9 +50,19 @@
             <button type="submit" class="btn btn--primary btn--block">Login</button>
         </form>
 
-        <p class="auth-card__footer">
-            Don't have an account? <a href="{% url 'accounts:register_student' %}">Register as Student</a>
-        </p>
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
+            <p style="font-size: 0.9rem; color: var(--color-gray-700); margin-bottom: 12px; font-weight: 500;">
+                Don't have an account? Select registration:
+            </p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <a href="{% url 'accounts:register_student' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
+                    &#127891; Student Registration
+                </a>
+                <a href="{% url 'accounts:register_staff' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
+                    &#128188; Staff Registration
+                </a>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

@@ -106,9 +106,14 @@
             <button type="submit" class="btn btn--primary btn--block">Register</button>
         </form>
 
-        <p class="auth-card__footer">
-            Already have an account? <a href="{% url 'accounts:login' %}">Login here</a>
-        </p>
+        <div class="auth-card__footer" style="margin-top: 20px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
+            <p style="margin-bottom: 6px;">
+                Already have an account? <a href="{% url 'accounts:login' %}"><strong>Login here</strong></a>
+            </p>
+            <p style="color: var(--color-gray-700); margin: 0;">
+                Are you a faculty member? <a href="{% url 'accounts:register_staff' %}"><strong>Register as Staff / Faculty here</strong></a>
+            </p>
+        </div>
     </div>
 </div>
 {% endblock %}

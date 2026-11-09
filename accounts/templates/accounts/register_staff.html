@@ -1,89 +1,119 @@
-{% extends "dashboard_base.html" %}
+{% extends "base.html" %}
 
-{% block title %}Register Staff – LeaveEase{% endblock %}
-{% block page_title %}Register New Staff{% endblock %}
+{% block title %}Faculty & Staff Registration – LeaveEase{% endblock %}
 
-{% block sidebar_nav %}
-<li><a href="{% url 'accounts:dashboard' %}">Dashboard</a></li>
-<li><a href="{% url 'accounts:register_staff' %}" class="active">Register Staff</a></li>
-<li><a href="{% url 'accounts:profile' %}">My Profile</a></li>
-{% endblock %}
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card auth-card--wide">
+        <h1 class="auth-card__title">Faculty / Staff Registration</h1>
+        <p class="auth-card__subtitle">Official registration portal for Mentors, Class Teachers, and Department Faculty</p>
 
-{% block content %}
-<div class="card" style="max-width: 600px;">
-    <h2 class="card__title">Create Staff Account</h2>
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
 
-    {% if form.non_field_errors %}
-    <ul class="non-field-errors">
-        {% for error in form.non_field_errors %}
-        <li>{{ error }}</li>
-        {% endfor %}
-    </ul>
-    {% endif %}
+        <form method="post">
+            {% csrf_token %}
 
-    <form method="post">
-        {% csrf_token %}
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="id_first_name">First Name</label>
-                {{ form.first_name }}
-                {% for error in form.first_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            <!-- 1. Primary: Choose Name from Official College Roster -->
+            <div class="form-group" style="background: var(--color-primary-light); border: 2px solid var(--color-primary); border-radius: var(--border-radius); padding: 14px 16px; margin-bottom: 20px;">
+                <label for="id_faculty_member" style="font-weight: 700; color: var(--color-primary); font-size: 0.95rem; display: block; margin-bottom: 6px;">
+                    &#9733; Select Your Name from Official College Roster
+                </label>
+                {{ form.faculty_member }}
+                {% for error in form.faculty_member.errors %}
+                <ul class="errorlist"><li>{{ error }}</li></ul>
+                {% endfor %}
+                <span style="font-size: 0.8rem; color: var(--color-gray-700); display: block; margin-top: 6px;">
+                    Selecting your name automatically verifies your official faculty profile, designated role (Mentor/Class Teacher), and department.
+                </span>
             </div>
-            <div class="form-group">
-                <label for="id_last_name">Last Name</label>
-                {{ form.last_name }}
-                {% for error in form.last_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+
+            <!-- 2. Account Login Credentials -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_username">Login Username</label>
+                    {{ form.username }}
+                    {% for error in form.username.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    <small class="helptext">{{ form.username.help_text }}</small>
+                </div>
+                <div class="form-group">
+                    <label for="id_email">Official Email</label>
+                    {{ form.email }}
+                    {% for error in form.email.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    <small class="helptext">{{ form.email.help_text }}</small>
+                </div>
             </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_password">Password</label>
+                    {{ form.password }}
+                    {% for error in form.password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+                <div class="form-group">
+                    <label for="id_confirm_password">Confirm Password</label>
+                    {{ form.confirm_password }}
+                    {% for error in form.confirm_password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <!-- 3. Optional / Manual Entry Section (For "Other Faculty / HOD") -->
+            <div style="border-top: 1px dashed var(--color-gray-300); margin: 20px 0 16px; padding-top: 14px;">
+                <h4 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-gray-500); margin-bottom: 12px;">
+                    Manual Profile Details (Optional — only required if selecting "Other Faculty / HOD")
+                </h4>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="id_first_name">First Name</label>
+                        {{ form.first_name }}
+                        {% for error in form.first_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    </div>
+                    <div class="form-group">
+                        <label for="id_last_name">Last Name</label>
+                        {{ form.last_name }}
+                        {% for error in form.last_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="id_role">Assigned Role</label>
+                        {{ form.role }}
+                        {% for error in form.role.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    </div>
+                    <div class="form-group">
+                        <label for="id_department">Department</label>
+                        {{ form.department }}
+                        {% for error in form.department.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="id_designation">Designation</label>
+                    {{ form.designation }}
+                    {% for error in form.designation.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-weight: 600;">
+                Register Staff Account
+            </button>
+        </form>
+
+        <div class="auth-card__footer" style="margin-top: 20px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
+            <p style="margin-bottom: 6px;">
+                Already have an account? <a href="{% url 'accounts:login' %}"><strong>Login here</strong></a>
+            </p>
+            <p style="color: var(--color-gray-700); margin: 0;">
+                Are you an enrolled student? <a href="{% url 'accounts:register_student' %}"><strong>Register as Student here</strong></a>
+            </p>
         </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="id_username">Username</label>
-                {{ form.username }}
-                {% for error in form.username.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-            <div class="form-group">
-                <label for="id_email">Email</label>
-                {{ form.email }}
-                {% for error in form.email.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="id_password">Password</label>
-                {{ form.password }}
-                {% for error in form.password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-            <div class="form-group">
-                <label for="id_confirm_password">Confirm Password</label>
-                {{ form.confirm_password }}
-                {% for error in form.confirm_password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label for="id_role">Role</label>
-            {{ form.role }}
-            {% for error in form.role.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="id_department">Department</label>
-                {{ form.department }}
-                {% for error in form.department.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-            <div class="form-group">
-                <label for="id_designation">Designation</label>
-                {{ form.designation }}
-                {% for error in form.designation.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-        </div>
-
-        <button type="submit" class="btn btn--primary btn--block">Create Staff Account</button>
-    </form>
+    </div>
 </div>
 {% endblock %}
-
