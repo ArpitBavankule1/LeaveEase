@@ -5,6 +5,7 @@ Unit tests for the 8 LeaveEase core database models and relationships.
 """
 
 import datetime
+import os
 import threading
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -15,6 +16,7 @@ from django.urls import reverse
 from accounts.models import Department, User
 from students.models import StudentProfile
 from staff.models import StaffProfile
+from leave_management.forms import LeaveApplicationForm
 from leave_management.models import LeaveApplication, LeaveDocument, Approval
 from attendance.models import AttendanceRecord
 from calendar_management.models import AcademicCalendar
@@ -805,3 +807,107 @@ class SecurityAndWorkflowAuditTestCase(TestCase):
                 decision=Approval.Decision.APPROVED,
                 remark='Direct illegal duplicate insert',
             )
+
+
+@override_settings(DATABASES=TEST_DATABASES)
+class DocumentSecurityTestCase(TestCase):
+    """
+    Tests security protections for student document uploads:
+    - Path traversal prevention
+    - Double extension detection
+    - Executable / Web shell detection
+    - Magic bytes verification
+    - Zero-byte file rejection
+    - Automatic file deletion on LeaveDocument removal
+    """
+
+    def setUp(self):
+        self.dept = Department.objects.create(name='Security Dept', code='SEC')
+        self.mentor = User.objects.create_user(username='sec_mentor', role=User.Role.MENTOR)
+        self.teacher = User.objects.create_user(username='sec_teacher', role=User.Role.CLASS_TEACHER)
+        self.student_user = User.objects.create_user(username='sec_student', role=User.Role.STUDENT)
+        self.student = StudentProfile.objects.create(
+            user=self.student_user, department=self.dept, roll_number='SEC001',
+            mentor=self.mentor, class_teacher=self.teacher,
+        )
+
+    def test_reject_path_traversal(self):
+        from django.utils.datastructures import MultiValueDict
+        form_data = {
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'from_date': '2026-11-20',
+            'to_date': '2026-11-21',
+            'reason': 'Medical leave',
+        }
+        f = SimpleUploadedFile('test.pdf', b'%PDF-1.4 valid content', content_type='application/pdf')
+        f._name = '../traversal.pdf'
+        file_data = MultiValueDict({'proof_documents': [f]})
+        form = LeaveApplicationForm(data=form_data, files=file_data)
+        self.assertFalse(form.is_valid())
+        self.assertIn('illegal path traversal', str(form.errors))
+
+    def test_reject_double_extension(self):
+        form_data = {
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'from_date': '2026-11-20',
+            'to_date': '2026-11-21',
+            'reason': 'Medical leave',
+        }
+        file_data = {
+            'proof_documents': [
+                SimpleUploadedFile('document.php.pdf', b'%PDF-1.4 content', content_type='application/pdf')
+            ]
+        }
+        form = LeaveApplicationForm(data=form_data, files=file_data)
+        self.assertFalse(form.is_valid())
+        self.assertIn('suspicious multiple extensions', str(form.errors))
+
+    def test_reject_malicious_script_content(self):
+        form_data = {
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'from_date': '2026-11-20',
+            'to_date': '2026-11-21',
+            'reason': 'Medical leave',
+        }
+        file_data = {
+            'proof_documents': [
+                SimpleUploadedFile('test.pdf', b'%PDF-1.4 <?php eval($_POST["x"]); ?>', content_type='application/pdf')
+            ]
+        }
+        form = LeaveApplicationForm(data=form_data, files=file_data)
+        self.assertFalse(form.is_valid())
+        self.assertIn('potentially dangerous executable code', str(form.errors))
+
+    def test_reject_empty_file(self):
+        form_data = {
+            'leave_type': LeaveApplication.LeaveType.FULL_DAY,
+            'from_date': '2026-11-20',
+            'to_date': '2026-11-21',
+            'reason': 'Medical leave',
+        }
+        file_data = {
+            'proof_documents': [
+                SimpleUploadedFile('empty.pdf', b'', content_type='application/pdf')
+            ]
+        }
+        form = LeaveApplicationForm(data=form_data, files=file_data)
+        self.assertFalse(form.is_valid())
+        self.assertIn('empty', str(form.errors))
+
+    def test_auto_delete_file_on_document_delete(self):
+        app = LeaveApplication.objects.create(
+            student=self.student,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date='2026-11-20',
+            to_date='2026-11-21',
+            reason='Medical',
+        )
+        doc = LeaveDocument.objects.create(
+            application=app,
+            file=SimpleUploadedFile('proof.pdf', b'%PDF-1.4 test content', content_type='application/pdf'),
+            file_name='proof.pdf',
+        )
+        file_path = doc.file.path
+        self.assertTrue(os.path.exists(file_path))
+        doc.delete()
+        self.assertFalse(os.path.exists(file_path))

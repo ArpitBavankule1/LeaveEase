@@ -16,6 +16,9 @@ Models:
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+import os
 
 
 class LeaveApplication(models.Model):
@@ -199,3 +202,21 @@ class Approval(models.Model):
         super().clean()
         if self.decision == self.Decision.REJECTED and not (self.remark and self.remark.strip()):
             raise ValidationError({'remark': 'Remarks are mandatory when rejecting a leave application.'})
+
+
+# ---------------------------------------------------------------------------
+# Storage Lifecycle Signals
+# ---------------------------------------------------------------------------
+
+@receiver(post_delete, sender=LeaveDocument)
+def auto_delete_file_on_document_delete(sender, instance, **kwargs):
+    """
+    Deletes physical file from media storage when corresponding LeaveDocument is deleted.
+    Guarantees no orphan or unreferenced files remain on disk.
+    """
+    if instance.file:
+        try:
+            if instance.file.path and os.path.isfile(instance.file.path):
+                os.remove(instance.file.path)
+        except Exception:
+            pass

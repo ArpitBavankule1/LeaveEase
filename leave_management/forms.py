@@ -6,8 +6,10 @@ file type & size verification, and approval decision processing.
 """
 
 import os
+import re
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils.text import get_valid_filename
 from .models import LeaveApplication, LeaveDocument, Approval
 
 
@@ -23,6 +25,15 @@ class MultipleFileField(forms.FileField):
         super().__init__(*args, **kwargs)
 
     def clean(self, data, initial=None):
+        if data:
+            files_to_check = data if isinstance(data, (list, tuple)) else [data]
+            for f in files_to_check:
+                if f and hasattr(f, 'name') and f.name:
+                    if '..' in f.name or '/' in f.name or '\\' in f.name or '\x00' in f.name:
+                        raise ValidationError(
+                            f"File '{f.name}' contains illegal path traversal or control characters."
+                        )
+
         single_file_clean = super().clean
         if isinstance(data, (list, tuple)):
             result = [single_file_clean(d, initial) for d in data]
@@ -83,28 +94,55 @@ class LeaveApplicationForm(forms.ModelForm):
             raise ValidationError('You can upload a maximum of 5 supporting proof documents.')
 
         allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+        dangerous_extensions = {
+            '.php', '.phtml', '.php3', '.php4', '.php5', '.phps', '.phar',
+            '.exe', '.dll', '.bat', '.cmd', '.sh', '.bash', '.bin',
+            '.py', '.pyc', '.js', '.vbs', '.wsf', '.html', '.htm',
+            '.svg', '.xml', '.cgi', '.pl', '.asp', '.aspx', '.jsp'
+        }
         max_size_bytes = 5 * 1024 * 1024  # 5 MB
 
         for uploaded_file in proof_files:
             if not uploaded_file:
                 continue
 
-            # File size validation
-            if uploaded_file.size > max_size_bytes:
+            raw_name = uploaded_file.name or ''
+
+            # 1. Path traversal & null-byte security check
+            if '\x00' in raw_name or '..' in raw_name or '/' in raw_name or '\\' in raw_name:
                 raise ValidationError(
-                    f"File '{uploaded_file.name}' ({uploaded_file.size / (1024*1024):.1f}MB) exceeds the maximum limit of 5MB."
+                    f"File '{raw_name}' contains illegal path traversal or control characters."
                 )
 
-            # Extension validation
-            ext = os.path.splitext(uploaded_file.name)[1].lower()
+            # 2. File size validation (non-empty & <= 5MB)
+            if uploaded_file.size <= 0:
+                raise ValidationError(f"File '{raw_name}' is empty (0 bytes).")
+            if uploaded_file.size > max_size_bytes:
+                raise ValidationError(
+                    f"File '{raw_name}' ({uploaded_file.size / (1024*1024):.1f}MB) exceeds the maximum limit of 5MB."
+                )
+
+            # 3. Extension & Double-extension validation
+            ext = os.path.splitext(raw_name)[1].lower()
             if ext not in allowed_extensions:
                 raise ValidationError(
                     f"Unsupported file format '{ext}'. Allowed formats: {', '.join(allowed_extensions)}"
                 )
 
-            # Magic bytes / real file type inspection
+            # Detect double extensions containing malicious extensions (e.g. payload.php.pdf)
+            name_parts = raw_name.lower().split('.')
+            if len(name_parts) > 2:
+                for part in name_parts[1:-1]:
+                    if f".{part}" in dangerous_extensions:
+                        raise ValidationError(
+                            f"File '{raw_name}' contains suspicious multiple extensions (. {part}) and was blocked."
+                        )
+
+            # 4. Magic bytes / real file type inspection
             uploaded_file.seek(0)
-            header = uploaded_file.read(16)
+            header = uploaded_file.read(32)
+            # Read first 4KB to check for embedded script tags or web shells
+            preview_sample = header + uploaded_file.read(4096)
             uploaded_file.seek(0)
 
             is_valid_type = False
@@ -117,8 +155,20 @@ class LeaveApplicationForm(forms.ModelForm):
 
             if not is_valid_type:
                 raise ValidationError(
-                    f"File '{uploaded_file.name}' has an invalid or corrupted file signature for extension '{ext}'."
+                    f"File '{raw_name}' has an invalid or corrupted file signature for extension '{ext}'."
                 )
+
+            # 5. Content inspection for embedded web shells / malicious payloads
+            dangerous_signatures = [
+                b'<?php', b'<?=', b'<script', b'<%eval', b'eval(', b'base64_decode',
+                b'shell_exec', b'system(', b'passthru', b'/bin/sh', b'/bin/bash'
+            ]
+            lower_sample = preview_sample.lower()
+            for sig in dangerous_signatures:
+                if sig in lower_sample:
+                    raise ValidationError(
+                        f"File '{raw_name}' was blocked: potentially dangerous executable code detected."
+                    )
 
         return cleaned_data
 

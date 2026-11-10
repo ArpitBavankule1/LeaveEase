@@ -107,22 +107,6 @@ DATABASES = {
     }
 }
 
-# Automated testing overrides: in-memory SQLite and isolated media folder
-if 'test' in sys.argv and not os.environ.get('TEST_USE_MYSQL'):
-    import atexit
-    import shutil
-    import tempfile
-
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': ':memory:',
-        }
-    }
-    _TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix='leaveease_test_media_')
-    MEDIA_ROOT = _TEST_MEDIA_ROOT
-    atexit.register(lambda: shutil.rmtree(_TEST_MEDIA_ROOT, ignore_errors=True))
-
 # ---------------------------------------------------------------------------
 # Custom User Model
 # ---------------------------------------------------------------------------
@@ -228,3 +212,22 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# ---------------------------------------------------------------------------
+# Automated Testing Overrides: In-memory SQLite and Isolated Temporary Media
+# Guarantees tests never write dummy files into the production media folder
+# ---------------------------------------------------------------------------
+if 'test' in sys.argv and not os.environ.get('TEST_USE_MYSQL'):
+    import atexit
+    import shutil
+    import tempfile
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': ':memory:',
+        }
+    }
+    _TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix='leaveease_test_media_')
+    MEDIA_ROOT = Path(_TEST_MEDIA_ROOT)
+    atexit.register(lambda: shutil.rmtree(_TEST_MEDIA_ROOT, ignore_errors=True))

@@ -15,6 +15,7 @@ Plus secure proof document downloads.
 
 import mimetypes
 import os
+import re
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -22,6 +23,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.text import get_valid_filename
 
 from accounts.decorators import role_required
 from accounts.forms import StudentProfileForm
@@ -117,13 +119,16 @@ def apply_leave(request):
             leave.status = LeaveApplication.Status.PENDING_MENTOR
             leave.save()
 
-            # Process up to 5 optional proof documents
+            # Process up to 5 optional proof documents with strict filename sanitization
             uploaded_files = request.FILES.getlist('proof_documents')
             for f in uploaded_files:
+                clean_name = get_valid_filename(os.path.basename(f.name))
+                clean_name = re.sub(r'[^a-zA-Z0-9_.-]', '_', clean_name)
+                f.name = clean_name
                 LeaveDocument.objects.create(
                     application=leave,
                     file=f,
-                    file_name=f.name,
+                    file_name=clean_name,
                     file_size=f.size,
                 )
 
@@ -319,13 +324,23 @@ def student_profile_view(request):
 def download_document(request, pk):
     """
     Secure document download endpoint with strict object-level access control.
+    Guarantees only the application owner, assigned mentor/class teacher, or HOD can access.
     """
     document = get_object_or_404(LeaveDocument, pk=pk)
+    student_profile = document.application.student
 
-    # Students may only download documents attached to their own applications
-    if request.user.role == User.Role.STUDENT:
-        if document.application.student.user != request.user:
-            return HttpResponseForbidden('You do not have permission to download this document.')
+    is_authorized = False
+    if request.user.role == User.Role.STUDENT and student_profile.user == request.user:
+        is_authorized = True
+    elif request.user.role in [User.Role.MENTOR, User.Role.CLASS_TEACHER] and (
+        student_profile.mentor == request.user or student_profile.class_teacher == request.user
+    ):
+        is_authorized = True
+    elif request.user.role == User.Role.HOD:
+        is_authorized = True
+
+    if not is_authorized:
+        return HttpResponseForbidden('You do not have permission to download this document.')
 
     if not document.file or not os.path.exists(document.file.path):
         raise Http404('The requested file was not found on the server.')
