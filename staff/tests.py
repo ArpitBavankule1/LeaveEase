@@ -759,6 +759,73 @@ class ClassTeacherDashboardTests(TestCase):
             1
         )
 
+    def test_class_teacher_dual_role_mentor_access_and_workflow(self):
+        """
+        Class Teacher who is also designated as a Mentor for a student group:
+        1. Accesses Class Teacher Overview and sees the Dual Responsibility Mentee card and switcher.
+        2. Accesses Mentor Dashboard (/staff/mentor/) directly without needing a separate login.
+        3. Reviews their mentee's leave at Stage 1 (Mentor approval).
+        4. Switches back to Class Teacher Dashboard and reviews the same leave at Stage 2.
+        5. Successfully advances leave to PENDING_HOD with both approval audit records saved.
+        """
+        # Assign student A to teacher_a_user as BOTH Mentor and Class Teacher
+        self.student_a_profile.mentor = self.teacher_a_user
+        self.student_a_profile.save()
+
+        today = datetime.date.today()
+        dual_leave = LeaveApplication.objects.create(
+            student=self.student_a_profile,
+            leave_type=LeaveApplication.LeaveType.FULL_DAY,
+            from_date=today + datetime.timedelta(days=7),
+            to_date=today + datetime.timedelta(days=8),
+            reason='Attending technical conference as student delegate.',
+            status=LeaveApplication.Status.PENDING_MENTOR,
+        )
+
+        self.client.login(username='teacher_a', password='Password@123')
+
+        # 1. Class Teacher Overview displays Mentee Group Responsibility
+        res_overview = self.client.get('/staff/teacher/')
+        self.assertEqual(res_overview.status_code, 200)
+        self.assertContains(res_overview, 'Dual Responsibility: Assigned Mentee Batch')
+        self.assertContains(res_overview, 'Switch to Mentor View')
+
+        # 2. Seamlessly accesses Mentor Overview and Pending requests
+        res_mentor = self.client.get('/staff/mentor/pending/')
+        self.assertEqual(res_mentor.status_code, 200)
+        self.assertContains(res_mentor, f'#{dual_leave.id}')
+        self.assertContains(res_mentor, 'Switch to Class Teacher View')
+
+        # 3. Stage 1: Approves as Mentor
+        res_mentor_appr = self.client.post(f'/staff/mentor/application/{dual_leave.id}/', {
+            'decision': Approval.Decision.APPROVED,
+            'remark': 'Approved as student mentor after verification.',
+        }, follow=True)
+        self.assertEqual(res_mentor_appr.status_code, 200)
+
+        dual_leave.refresh_from_db()
+        self.assertEqual(dual_leave.status, LeaveApplication.Status.PENDING_TEACHER)
+
+        # 4. Stage 2: Switches to Class Teacher and approves as Class Teacher
+        res_ct_pending = self.client.get('/staff/teacher/pending/')
+        self.assertEqual(res_ct_pending.status_code, 200)
+        self.assertContains(res_ct_pending, f'#{dual_leave.id}')
+
+        res_ct_appr = self.client.post(f'/staff/teacher/application/{dual_leave.id}/', {
+            'decision': Approval.Decision.APPROVED,
+            'remark': 'Approved as Class Teacher; classes notified.',
+        }, follow=True)
+        self.assertEqual(res_ct_appr.status_code, 200)
+
+        dual_leave.refresh_from_db()
+        self.assertEqual(dual_leave.status, LeaveApplication.Status.PENDING_HOD)
+
+        # Both approvals are recorded in DB audit log
+        approvals = Approval.objects.filter(application=dual_leave).order_by('level')
+        self.assertEqual(approvals.count(), 2)
+        self.assertEqual(approvals.filter(level=Approval.Level.MENTOR).first().authority, self.teacher_a_user)
+        self.assertEqual(approvals.filter(level=Approval.Level.CLASS_TEACHER).first().authority, self.teacher_a_user)
+
 
 @override_settings(DATABASES=TEST_DATABASES)
 class HODDashboardTests(TestCase):

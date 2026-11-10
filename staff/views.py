@@ -78,12 +78,20 @@ def mentor_overview(request):
         status=LeaveApplication.Status.PENDING_MENTOR
     ).select_related('student__user', 'student__department').prefetch_related('documents').order_by('-created_at')[:5]
 
+    mentored_students_count = StudentProfile.objects.filter(mentor=request.user).count()
+    pending_mentor_count = LeaveApplication.objects.filter(
+        student__mentor=request.user,
+        status=LeaveApplication.Status.PENDING_MENTOR,
+    ).count()
+
     context = {
         'staff_profile': staff_profile,
         'pending_count': pending_count,
         'approved_count': approved_count,
         'rejected_count': rejected_count,
         'students_count': students_count,
+        'mentored_students_count': mentored_students_count,
+        'pending_mentor_count': pending_mentor_count,
         'recent_pending': recent_pending,
         'active_section': 'overview',
     }
@@ -391,12 +399,20 @@ def teacher_overview(request):
         'student__user', 'student__department', 'student__mentor'
     ).prefetch_related('documents', 'approvals__authority').order_by('-created_at')[:5]
 
+    mentored_students_count = StudentProfile.objects.filter(mentor=request.user).count()
+    pending_mentor_count = LeaveApplication.objects.filter(
+        student__mentor=request.user,
+        status=LeaveApplication.Status.PENDING_MENTOR,
+    ).count()
+
     context = {
         'staff_profile': staff_profile,
         'pending_count': pending_count,
         'approved_count': approved_count,
         'rejected_count': rejected_count,
         'students_count': students_count,
+        'mentored_students_count': mentored_students_count,
+        'pending_mentor_count': pending_mentor_count,
         'recent_pending': recent_pending,
         'active_section': 'overview',
     }

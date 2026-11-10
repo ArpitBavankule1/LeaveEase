@@ -28,6 +28,16 @@
         <header class="header">
             <h1 class="header__title">{% block page_title %}Dashboard{% endblock %}</h1>
             <div class="header__user">
+                {% if request.user.is_class_teacher %}
+                <div style="display: flex; gap: 6px; align-items: center; margin-right: 8px;">
+                    <a href="{% url 'staff:teacher_overview' %}" class="btn btn--sm {% if '/staff/teacher/' in request.path %}btn--primary{% else %}btn--outline{% endif %}" style="padding: 4px 8px; font-size: 0.75rem;">
+                        &#127979; Class Teacher
+                    </a>
+                    <a href="{% url 'staff:mentor_overview' %}" class="btn btn--sm {% if '/staff/mentor/' in request.path %}btn--primary{% else %}btn--outline{% endif %}" style="padding: 4px 8px; font-size: 0.75rem;">
+                        &#127891; Mentor View
+                    </a>
+                </div>
+                {% endif %}
                 <span>{{ request.user.get_full_name|default:request.user.username }}</span>
                 <a href="{% url 'accounts:logout' %}">Logout</a>
             </div>

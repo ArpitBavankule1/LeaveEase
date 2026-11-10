@@ -26,6 +26,37 @@
     </div>
 </div>
 
+<!-- Dual Role Banner: Mentee Group Responsibility -->
+<div class="card" style="background: #f0f7ff; border: 1.5px solid #b6e0fe; margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                <span style="font-size: 1.25rem;">&#127891;</span>
+                <strong style="color: #0072bc; font-size: 1.05rem;">Dual Responsibility: Assigned Mentee Batch</strong>
+                {% if pending_mentor_count > 0 %}
+                <span class="badge badge--warning" style="font-size: 0.75rem;">
+                    {{ pending_mentor_count }} Stage 1 Request{{ pending_mentor_count|pluralize }} Pending
+                </span>
+                {% endif %}
+            </div>
+            <p style="color: #334155; font-size: 0.88rem; margin: 0;">
+                As a Class Teacher, you also serve as the <strong>Mentor</strong> for <strong>{{ mentored_students_count }} assigned student{{ mentored_students_count|pluralize }}</strong>.
+                You can review their Stage 1 leave applications and track their mentee profiles via your dedicated Mentor Portal.
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'staff:mentor_overview' %}" class="btn btn--primary btn--sm" style="background: #0072bc; border-color: #0072bc;">
+                Switch to Mentor Portal &rarr;
+            </a>
+            {% if pending_mentor_count > 0 %}
+            <a href="{% url 'staff:mentor_pending' %}" class="btn btn--outline btn--sm" style="color: #0072bc; border-color: #0072bc;">
+                Review Mentees ({{ pending_mentor_count }})
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
 <!-- Metrics Grid -->
 <div class="stats-grid">
     <div class="stat-card stat-card--warning">
