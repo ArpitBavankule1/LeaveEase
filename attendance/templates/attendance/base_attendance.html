@@ -15,7 +15,7 @@
     Attendance Module
 </li>
 <li><a href="{% url 'attendance:overview' %}" class="{% if active_section == 'attendance_overview' %}active{% endif %}">Attendance Overview</a></li>
-{% if request.user.is_hod or request.user.is_class_teacher %}
+{% if request.user.is_class_teacher %}
     <li><a href="{% url 'attendance:import_attendance' %}" class="{% if active_section == 'import_attendance' %}active{% endif %}">&#128190; Import Attendance</a></li>
     <li><a href="{% url 'attendance:record_attendance' %}" class="{% if active_section == 'record_attendance' %}active{% endif %}">Record Daily Attendance</a></li>
 {% endif %}

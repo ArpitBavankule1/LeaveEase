@@ -227,8 +227,8 @@ class AttendanceModuleViewsTest(TestCase):
         self.assertEqual(response.context['avg_percentage'], 75.0)
 
     def test_record_attendance_post_prevents_duplicates(self):
-        """HOD records daily attendance; re-posting updates existing record without creating duplicates."""
-        self.client.login(username='hod_user', password='Password@123')
+        """Class Teacher records daily attendance; re-posting updates existing record without creating duplicates."""
+        self.client.login(username='teacher_user', password='Password@123')
         today_str = datetime.date.today().strftime('%Y-%m-%d')
 
         # 1st POST
@@ -356,6 +356,9 @@ class AttendanceModuleViewsTest(TestCase):
         self.assertContains(res_hod, 'Department Student Attendance &amp; Teaching Days')
         self.assertContains(res_hod, '263101')
         self.assertContains(res_hod, '263102')
+        # HOD must NOT see import or record daily attendance action cards
+        self.assertNotContains(res_hod, 'Import Attendance (CSV / Excel)')
+        self.assertNotContains(res_hod, 'Record Daily Attendance')
         self.client.logout()
 
     def test_class_teacher_import_attendance_csv(self):
@@ -420,7 +423,7 @@ class AttendanceModuleViewsTest(TestCase):
         self.assertContains(response, '263102')
 
     def test_import_role_permission_restrictions(self):
-        """Students and Mentors are blocked from the import attendance endpoint (403)."""
+        """Students, Mentors, and HOD are blocked from import and record attendance endpoints (403)."""
         # Student -> 403
         self.client.login(username='st1', password='Password@123')
         res_st = self.client.get('/attendance/import/')
@@ -432,3 +435,30 @@ class AttendanceModuleViewsTest(TestCase):
         res_mentor = self.client.get('/attendance/import/')
         self.assertEqual(res_mentor.status_code, 403)
         self.client.logout()
+
+        # HOD -> 403 (Record and Import are strictly Class Teacher responsibilities)
+        self.client.login(username='hod_user', password='Password@123')
+        res_hod_import = self.client.get('/attendance/import/')
+        self.assertEqual(res_hod_import.status_code, 403)
+        res_hod_record = self.client.get('/attendance/record/')
+        self.assertEqual(res_hod_record.status_code, 403)
+        res_hod_template = self.client.get('/attendance/import/template/')
+        self.assertEqual(res_hod_template.status_code, 403)
+        self.client.logout()
+
+    def test_hod_dashboard_does_not_contain_record_or_import_attendance(self):
+        """HOD dashboard sidebar does not include Import Attendance or Record Daily Attendance."""
+        self.client.login(username='hod_user', password='Password@123')
+        response = self.client.get('/staff/hod/')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/attendance/import/')
+        self.assertNotContains(response, '/attendance/record/')
+
+    def test_teacher_dashboard_contains_record_and_import_attendance(self):
+        """Class Teacher dashboard prominently features Record Daily Attendance and Import Attendance."""
+        self.client.login(username='teacher_user', password='Password@123')
+        response = self.client.get('/staff/teacher/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '/attendance/import/')
+        self.assertContains(response, '/attendance/record/')
+        self.assertContains(response, 'Daily Attendance Operations')

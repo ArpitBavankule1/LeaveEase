@@ -105,23 +105,24 @@ def attendance_overview(request):
         'section_filter': section_filter,
         'search_query': search_query,
         'sections': sections,
-        'can_import': user.role in [User.Role.HOD, User.Role.CLASS_TEACHER],
-        'can_record': user.role in [User.Role.HOD, User.Role.CLASS_TEACHER],
+        'can_import': user.role == User.Role.CLASS_TEACHER,
+        'can_record': user.role == User.Role.CLASS_TEACHER,
         'can_manage_teaching': user.role == User.Role.HOD,
+        'can_view_reports': user.role in [User.Role.HOD, User.Role.CLASS_TEACHER],
         'active_section': 'attendance_overview',
     }
     return render(request, 'attendance/overview.html', context)
 
 
 # ---------------------------------------------------------------------------
-# 1B. Import Attendance Records (Class Teacher & HOD)
+# 1B. Import Attendance Records (Class Teacher Exclusive)
 # ---------------------------------------------------------------------------
 
 @login_required
-@role_required(User.Role.HOD, User.Role.CLASS_TEACHER)
+@role_required(User.Role.CLASS_TEACHER)
 def import_attendance(request):
     """
-    Interface for Class Teachers and HOD to import student attendance records
+    Interface for Class Teachers to import student attendance records
     from an uploaded CSV or Excel spreadsheet (.xlsx).
     """
     user = request.user
@@ -223,7 +224,7 @@ def import_attendance(request):
 
 
 @login_required
-@role_required(User.Role.HOD, User.Role.CLASS_TEACHER)
+@role_required(User.Role.CLASS_TEACHER)
 def download_attendance_template(request):
     """
     Generates and downloads a sample CSV template pre-populated with
@@ -235,12 +236,9 @@ def download_attendance_template(request):
     writer = csv.writer(response)
     writer.writerow(['Roll Number', 'Student Name', 'Section', 'Teaching Days', 'Present Days'])
 
-    if request.user.role == User.Role.CLASS_TEACHER:
-        students = StudentProfile.objects.filter(
-            Q(class_teacher=request.user) | Q(class_teacher__isnull=True)
-        ).select_related('user', 'attendance_record').order_by('roll_number')
-    else:
-        students = StudentProfile.objects.all().select_related('user', 'attendance_record').order_by('roll_number')
+    students = StudentProfile.objects.filter(
+        Q(class_teacher=request.user) | Q(class_teacher__isnull=True)
+    ).select_related('user', 'attendance_record').order_by('roll_number')
 
     for s in students:
         rec = getattr(s, 'attendance_record', None)
@@ -252,14 +250,14 @@ def download_attendance_template(request):
 
 
 # ---------------------------------------------------------------------------
-# 2. Record Daily Student Attendance
+# 2. Record Daily Student Attendance (Class Teacher Exclusive)
 # ---------------------------------------------------------------------------
 
 @login_required
-@role_required(User.Role.HOD, User.Role.CLASS_TEACHER)
+@role_required(User.Role.CLASS_TEACHER)
 def record_attendance(request):
     """
-    Interface for HOD and Class Teachers to record student attendance for a specific date.
+    Interface for Class Teachers to record student attendance for a specific date.
     
     Prevents duplicate attendance entries for the same student and date by using
     update_or_create inside a database transaction.
@@ -278,7 +276,9 @@ def record_attendance(request):
     section_filter = request.GET.get('section', '').strip()
     batch_filter = request.GET.get('batch', '').strip()
 
-    students = StudentProfile.objects.select_related('user', 'department', 'attendance_record')
+    students = StudentProfile.objects.filter(
+        Q(class_teacher=request.user) | Q(class_teacher__isnull=True)
+    ).select_related('user', 'department', 'attendance_record')
     if section_filter:
         students = students.filter(section=section_filter)
     if batch_filter:
