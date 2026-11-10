@@ -492,6 +492,33 @@ class AuthenticationAndRoleTests(TestCase):
         self.assertEqual(created_user.staff_profile.staff_id, 'MCA-FAC-04')
         self.assertEqual(created_user.staff_profile.department, self.dept)
 
+    def test_staff_registration_auto_selects_official_email(self):
+        """When a staff member selects their name, their official ASM email is automatically assigned."""
+        post_data = {
+            'faculty_member': 'milind_deshkar',
+            # Email and username left blank; automatically derived from roster
+            'password': 'Password@123',
+            'confirm_password': 'Password@123',
+        }
+        response = self.client.post('/accounts/register/staff/', post_data, follow=True)
+        self.assertEqual(response.status_code, 200)
+
+        created_user = User.objects.get(username='milind.deshkar')
+        self.assertEqual(created_user.email, 'milinddeshkar@asmedu.org')
+        self.assertEqual(created_user.role, User.Role.MENTOR)
+        self.assertEqual(created_user.first_name, 'Prof. Milind')
+        self.assertEqual(created_user.last_name, 'Deshkar')
+
+    def test_staff_registration_page_contains_roster_emails_and_contacts(self):
+        """Staff registration page includes official ASM roster data for automatic client-side selection."""
+        response = self.client.get('/accounts/register/staff/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'milinddeshkar@asmedu.org')
+        self.assertContains(response, 'shivanidhabadge@asmedu.org')
+        self.assertContains(response, 'sakshilalekulkarni@asmedu.org')
+        self.assertContains(response, 'mrunalikoli@asmedu.org')
+        self.assertContains(response, '95030 54057')
+
     # --- 6. Inactive User Access Prevention ---
 
     def test_inactive_user_cannot_login(self):

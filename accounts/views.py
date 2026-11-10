@@ -28,6 +28,7 @@ from .forms import (
     StudentProfileForm,
     StudentRegistrationForm,
     StaffRegistrationForm,
+    OFFICIAL_FACULTY_ROSTER,
 )
 from .models import User
 
@@ -103,7 +104,23 @@ def register_staff(request):
             messages.success(request, f'Faculty account for {user.get_full_name() or user.username} created successfully.')
             return redirect('accounts:hod_dashboard')
 
-    return render(request, 'accounts/register_staff.html', {'form': form})
+    roster_data = {
+        item['key']: {
+            'email': item.get('email', ''),
+            'contact': item.get('contact', ''),
+            'username': item.get('default_username', ''),
+            'first_name': item.get('first_name', ''),
+            'last_name': item.get('last_name', ''),
+            'designation': item.get('designation', ''),
+            'role': item.get('role', ''),
+        }
+        for item in OFFICIAL_FACULTY_ROSTER
+    }
+
+    return render(request, 'accounts/register_staff.html', {
+        'form': form,
+        'roster_data': roster_data,
+    })
 
 
 # ---------------------------------------------------------------------------

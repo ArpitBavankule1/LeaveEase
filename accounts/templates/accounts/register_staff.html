@@ -15,7 +15,7 @@
                 Audyogik Shikshan Mandal (ASM Group)
             </div>
             <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.75rem; letter-spacing: -0.5px;">
-                <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: #48bb78; font-weight: 800;">Ease</span> &bull; Faculty / Staff Registration
+                <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span> &bull; Faculty / Staff Registration
             </h1>
             <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
                 Official Faculty &amp; Staff Portal &bull; ASM Institutions
@@ -43,8 +43,19 @@
                 <ul class="errorlist"><li>{{ error }}</li></ul>
                 {% endfor %}
                 <span style="font-size: 0.8rem; color: var(--color-gray-700); display: block; margin-top: 6px;">
-                    Selecting your name automatically verifies your official faculty profile, designated role (Mentor/Class Teacher), and department.
+                    Selecting your name automatically populates your official ASM email, contact profile, and designated faculty role.
                 </span>
+
+                <!-- Dynamic Verified Badge Display -->
+                <div id="verified_faculty_badge" style="display: none; margin-top: 12px; padding: 12px 14px; background: #ffffff; border: 1.5px solid #28a745; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
+                    <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #1e7e34; font-size: 0.9rem; margin-bottom: 6px;">
+                        <span style="font-size: 1.1rem;">&#10004;</span> Verified ASM Institutional Record
+                    </div>
+                    <div style="font-size: 0.86rem; color: #334155; line-height: 1.5;">
+                        <div><strong>Official Email:</strong> <code id="badge_email" style="color: #0072bc; font-size: 0.9rem; font-weight: 700;"></code></div>
+                        <div><strong>Contact No:</strong> <span id="badge_contact" style="font-weight: 600;"></span></div>
+                    </div>
+                </div>
             </div>
 
             <!-- 2. Account Login Credentials -->
@@ -130,4 +141,65 @@
         </div>
     </div>
 </div>
+
+{{ roster_data|json_script:"roster-data" }}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var rosterScript = document.getElementById('roster-data');
+    if (!rosterScript) return;
+
+    var rosterData = JSON.parse(rosterScript.textContent || '{}');
+    var select = document.getElementById('id_faculty_member');
+    var emailInput = document.getElementById('id_email');
+    var usernameInput = document.getElementById('id_username');
+    var firstNameInput = document.getElementById('id_first_name');
+    var lastNameInput = document.getElementById('id_last_name');
+    var designationInput = document.getElementById('id_designation');
+    var roleSelect = document.getElementById('id_role');
+    var badge = document.getElementById('verified_faculty_badge');
+    var badgeEmail = document.getElementById('badge_email');
+    var badgeContact = document.getElementById('badge_contact');
+
+    function updateFacultyDetails() {
+        var key = select ? select.value : '';
+        if (key && rosterData[key]) {
+            var info = rosterData[key];
+            if (emailInput) {
+                emailInput.value = info.email || '';
+            }
+            if (usernameInput) {
+                usernameInput.value = info.username || '';
+            }
+            if (firstNameInput && !firstNameInput.value) {
+                firstNameInput.value = info.first_name || '';
+            }
+            if (lastNameInput && !lastNameInput.value) {
+                lastNameInput.value = info.last_name || '';
+            }
+            if (designationInput && !designationInput.value) {
+                designationInput.value = info.designation || '';
+            }
+            if (roleSelect && info.role) {
+                roleSelect.value = info.role;
+            }
+            if (badge && badgeEmail && badgeContact) {
+                badgeEmail.textContent = info.email || 'N/A';
+                badgeContact.textContent = info.contact || 'N/A';
+                badge.style.display = 'block';
+            }
+        } else {
+            if (badge) {
+                badge.style.display = 'none';
+            }
+        }
+    }
+
+    if (select) {
+        select.addEventListener('change', updateFacultyDetails);
+        if (select.value) {
+            updateFacultyDetails();
+        }
+    }
+});
+</script>
 {% endblock %}

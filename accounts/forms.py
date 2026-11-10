@@ -198,6 +198,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Class Teacher (Section A)',
         'staff_id': 'MCA-FAC-01',
         'default_username': 'shivani.dhabadge',
+        'email': 'shivanidhabadge@asmedu.org',
+        'contact': '84218 73082',
     },
     {
         'key': 'sanjana_pawle',
@@ -208,6 +210,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Class Teacher (Section B)',
         'staff_id': 'MCA-FAC-02',
         'default_username': 'sanjana.pawle',
+        'email': 'sanjanapawale@asmedu.org',
+        'contact': '7722031638',
     },
     {
         'key': 'sakshi_kulkarni',
@@ -218,6 +222,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Class Teacher (Section C)',
         'staff_id': 'MCA-FAC-03',
         'default_username': 'sakshi.kulkarni',
+        'email': 'sakshilalekulkarni@asmedu.org',
+        'contact': '90754 00918',
     },
     {
         'key': 'mrunali_koli',
@@ -228,6 +234,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-04',
         'default_username': 'mrunali.koli',
+        'email': 'mrunalikoli@asmedu.org',
+        'contact': '97670 37183',
     },
     {
         'key': 'vijaya_jadhav',
@@ -238,6 +246,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-05',
         'default_username': 'vijaya.jadhav',
+        'email': 'vijayajadhav@asmedu.org',
+        'contact': '70287 32721',
     },
     {
         'key': 'prasad_mahamuni',
@@ -248,16 +258,20 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-06',
         'default_username': 'prasad.mahamuni',
+        'email': 'prasad.mahamuni@asmedu.org',
+        'contact': '87669 36140',
     },
     {
         'key': 'sudhir_sitamagre',
-        'display_name': 'Prof. Sudhir Sitamagre — Mentor',
+        'display_name': 'Prof. Sudhir Sitanagre — Mentor',
         'first_name': 'Prof. Sudhir',
-        'last_name': 'Sitamagre',
+        'last_name': 'Sitanagre',
         'role': User.Role.MENTOR,
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-07',
         'default_username': 'sudhir.sitamagre',
+        'email': 'sudhirsitanagre@asmedu.org',
+        'contact': '73870 11177',
     },
     {
         'key': 'milind_deshkar',
@@ -268,6 +282,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-08',
         'default_username': 'milind.deshkar',
+        'email': 'milinddeshkar@asmedu.org',
+        'contact': '95030 54057',
     },
     {
         'key': 'prashant_kori',
@@ -278,6 +294,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-09',
         'default_username': 'prashant.kori',
+        'email': 'prashantkori@asmedu.org',
+        'contact': '99724 01048',
     },
     {
         'key': 'leena_patil',
@@ -288,6 +306,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-10',
         'default_username': 'leena.patil',
+        'email': 'leenapatil@asmedu.org',
+        'contact': '83088 29227',
     },
     {
         'key': 'ranjeeta_mondol',
@@ -298,6 +318,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-11',
         'default_username': 'ranjeeta.mondol',
+        'email': 'ranjeetamondol@asmedu.org',
+        'contact': '82691 11525',
     },
     {
         'key': 'nandini_umap',
@@ -308,6 +330,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-12',
         'default_username': 'nandini.umap',
+        'email': 'nandiniumap@asmedu.org',
+        'contact': '97636 51224',
     },
     {
         'key': 'anjali_yeldi',
@@ -318,6 +342,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-13',
         'default_username': 'anjali.yeldi',
+        'email': 'anjaliyeldi@asmedu.org',
+        'contact': '83799 88111',
     },
     {
         'key': 'swati_sagar',
@@ -328,6 +354,8 @@ OFFICIAL_FACULTY_ROSTER = [
         'designation': 'Assistant Professor & Mentor',
         'staff_id': 'MCA-FAC-14',
         'default_username': 'swati.sagar',
+        'email': 'swatisagar@asmedu.org',
+        'contact': '98600 64323',
     },
 ]
 
@@ -357,12 +385,14 @@ class StaffRegistrationForm(forms.Form):
     )
     username = forms.CharField(
         max_length=150,
-        help_text='Choose your login username.',
+        required=False,
+        help_text='Choose your login username (auto-filled on selecting your name).',
         widget=forms.TextInput(attrs={'placeholder': 'Username (e.g. mrunali.koli)'}),
     )
     email = forms.EmailField(
-        help_text='Official institutional email address.',
-        widget=forms.EmailInput(attrs={'placeholder': 'name@leaveease.edu'}),
+        required=False,
+        help_text='Official institutional email address (auto-filled on selecting your name).',
+        widget=forms.EmailInput(attrs={'placeholder': 'name@asmedu.org'}),
     )
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={'placeholder': 'Password'}),
@@ -419,6 +449,10 @@ class StaffRegistrationForm(forms.Form):
         faculty_key = cleaned.get('faculty_member')
         if faculty_key and faculty_key in ROSTER_MAP:
             info = ROSTER_MAP[faculty_key]
+            if not cleaned.get('email'):
+                cleaned['email'] = info['email']
+            if not cleaned.get('username'):
+                cleaned['username'] = info['default_username']
             cleaned['resolved_first_name'] = cleaned.get('first_name') or info['first_name']
             cleaned['resolved_last_name'] = cleaned.get('last_name') or info['last_name']
             cleaned['resolved_role'] = info['role']
@@ -427,6 +461,10 @@ class StaffRegistrationForm(forms.Form):
             cleaned['resolved_department'] = cleaned.get('department') or Department.objects.filter(code='MCA').first() or Department.objects.first()
             cleaned['default_username'] = info['default_username']
         elif faculty_key == 'other':
+            if not cleaned.get('username'):
+                self.add_error('username', 'Username is required when entering staff details manually.')
+            if not cleaned.get('email'):
+                self.add_error('email', 'Email is required when entering staff details manually.')
             if not cleaned.get('first_name'):
                 self.add_error('first_name', 'First name is required when entering staff details manually.')
             if not cleaned.get('last_name'):
@@ -446,28 +484,45 @@ class StaffRegistrationForm(forms.Form):
         return cleaned
 
     def clean_username(self):
-        username = self.cleaned_data['username']
+        username = self.cleaned_data.get('username')
         faculty_key = self.data.get('faculty_member')
+        if not username and faculty_key in ROSTER_MAP:
+            username = ROSTER_MAP[faculty_key]['default_username']
+            self.cleaned_data['username'] = username
+
+        if not username and faculty_key == 'other':
+            raise forms.ValidationError('Username is required.')
+
         default_user = ROSTER_MAP.get(faculty_key, {}).get('default_username') if faculty_key in ROSTER_MAP else None
 
-        existing = User.objects.filter(username=username).first()
-        if existing:
-            # Allow updating/claiming if this existing user is the seeded roster placeholder
-            if default_user and (existing.username == default_user or (existing.first_name == ROSTER_MAP[faculty_key]['first_name'] and existing.last_name == ROSTER_MAP[faculty_key]['last_name'])):
-                return username
-            raise forms.ValidationError('This username is already taken.')
+        if username:
+            existing = User.objects.filter(username__iexact=username).first()
+            if existing:
+                # Allow updating/claiming if this existing user is the seeded roster placeholder
+                if default_user and (existing.username.lower() == default_user.lower() or (existing.first_name == ROSTER_MAP[faculty_key]['first_name'] and existing.last_name == ROSTER_MAP[faculty_key]['last_name'])):
+                    return username
+                raise forms.ValidationError('This username is already taken.')
         return username
 
     def clean_email(self):
-        email = self.cleaned_data['email']
+        email = self.cleaned_data.get('email')
         faculty_key = self.data.get('faculty_member')
-        default_user = ROSTER_MAP.get(faculty_key, {}).get('default_username') if faculty_key in ROSTER_MAP else None
+        if not email and faculty_key in ROSTER_MAP:
+            email = ROSTER_MAP[faculty_key]['email']
+            self.cleaned_data['email'] = email
 
-        existing = User.objects.filter(email=email).first()
-        if existing:
-            if default_user and existing.username == default_user:
-                return email
-            raise forms.ValidationError('An account with this email already exists.')
+        if not email and faculty_key == 'other':
+            raise forms.ValidationError('Official email is required.')
+
+        default_user = ROSTER_MAP.get(faculty_key, {}).get('default_username') if faculty_key in ROSTER_MAP else None
+        roster_email = ROSTER_MAP.get(faculty_key, {}).get('email') if faculty_key in ROSTER_MAP else None
+
+        if email:
+            existing = User.objects.filter(email__iexact=email).first()
+            if existing:
+                if default_user and (existing.username.lower() == default_user.lower() or (roster_email and existing.email.lower() == roster_email.lower())):
+                    return email
+                raise forms.ValidationError('An account with this email already exists.')
         return email
 
     def save(self):
