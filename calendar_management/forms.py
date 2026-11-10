@@ -61,3 +61,4 @@ class AcademicCalendarDateForm(forms.ModelForm):
             cleaned_data['is_holiday'] = False
 
         return cleaned_data
+

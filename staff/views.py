@@ -269,9 +269,14 @@ def mentor_application_detail(request, pk):
             remark = form.cleaned_data.get('remark', '').strip()
 
             with transaction.atomic():
+                app_locked = LeaveApplication.objects.select_for_update().select_related('student__user', 'student__class_teacher').get(pk=pk)
+                if app_locked.status != LeaveApplication.Status.PENDING_MENTOR or Approval.objects.filter(application=app_locked, level=Approval.Level.MENTOR).exists():
+                    messages.error(request, 'This leave application has already been reviewed at the Mentor stage.')
+                    return redirect('staff:mentor_application_detail', pk=pk)
+
                 # 1. Record Mentor Approval entry
                 Approval.objects.create(
-                    application=application,
+                    application=app_locked,
                     level=Approval.Level.MENTOR,
                     authority=request.user,
                     decision=decision,
@@ -280,21 +285,21 @@ def mentor_application_detail(request, pk):
 
                 if decision == Approval.Decision.APPROVED:
                     # Advance to Stage 2: Class Teacher
-                    application.status = LeaveApplication.Status.PENDING_TEACHER
-                    application.save()
-                    teacher_name = application.student.class_teacher.get_full_name() if application.student.class_teacher else 'Assigned Class Teacher'
+                    app_locked.status = LeaveApplication.Status.PENDING_TEACHER
+                    app_locked.save()
+                    teacher_name = app_locked.student.class_teacher.get_full_name() if app_locked.student.class_teacher else 'Assigned Class Teacher'
                     messages.success(
                         request,
-                        f'Leave application #{application.id} approved successfully and forwarded to Class Teacher ({teacher_name}).'
+                        f'Leave application #{app_locked.id} approved successfully and forwarded to Class Teacher ({teacher_name}).'
                     )
                 else:
                     # Halt workflow: REJECTED at Stage 1
-                    application.status = LeaveApplication.Status.REJECTED
-                    application.rejection_stage = 'MENTOR'
-                    application.save()
+                    app_locked.status = LeaveApplication.Status.REJECTED
+                    app_locked.rejection_stage = 'MENTOR'
+                    app_locked.save()
                     messages.warning(
                         request,
-                        f'Leave application #{application.id} has been rejected with official remarks saved.'
+                        f'Leave application #{app_locked.id} has been rejected with official remarks saved.'
                     )
 
             return redirect('staff:mentor_pending')
@@ -569,8 +574,13 @@ def teacher_application_detail(request, pk):
             remark = form.cleaned_data.get('remark', '').strip()
 
             with transaction.atomic():
+                app_locked = LeaveApplication.objects.select_for_update().get(pk=pk)
+                if app_locked.status != LeaveApplication.Status.PENDING_TEACHER or Approval.objects.filter(application=app_locked, level=Approval.Level.CLASS_TEACHER).exists():
+                    messages.error(request, 'This leave application is not awaiting Class Teacher review or has already been decided.')
+                    return redirect('staff:teacher_application_detail', pk=pk)
+
                 Approval.objects.create(
-                    application=application,
+                    application=app_locked,
                     level=Approval.Level.CLASS_TEACHER,
                     authority=request.user,
                     decision=decision,
@@ -579,20 +589,20 @@ def teacher_application_detail(request, pk):
 
                 if decision == Approval.Decision.APPROVED:
                     # Advance to Stage 3: HOD
-                    application.status = LeaveApplication.Status.PENDING_HOD
-                    application.save()
+                    app_locked.status = LeaveApplication.Status.PENDING_HOD
+                    app_locked.save()
                     messages.success(
                         request,
-                        f'Leave application #{application.id} approved successfully and forwarded to the HOD dashboard.'
+                        f'Leave application #{app_locked.id} approved successfully and forwarded to the HOD dashboard.'
                     )
                 else:
                     # Halt workflow: REJECTED at Stage 2
-                    application.status = LeaveApplication.Status.REJECTED
-                    application.rejection_stage = 'CLASS_TEACHER'
-                    application.save()
+                    app_locked.status = LeaveApplication.Status.REJECTED
+                    app_locked.rejection_stage = 'CLASS_TEACHER'
+                    app_locked.save()
                     messages.warning(
                         request,
-                        f'Leave application #{application.id} has been rejected with official remarks saved.'
+                        f'Leave application #{app_locked.id} has been rejected with official remarks saved.'
                     )
 
             return redirect('staff:teacher_pending')
@@ -866,8 +876,13 @@ def hod_application_detail(request, pk):
             remark = form.cleaned_data.get('remark', '').strip()
 
             with transaction.atomic():
+                app_locked = LeaveApplication.objects.select_for_update().select_related('student').get(pk=pk)
+                if app_locked.status != LeaveApplication.Status.PENDING_HOD or Approval.objects.filter(application=app_locked, level=Approval.Level.HOD).exists():
+                    messages.error(request, 'This leave application is not awaiting HOD final review or has already been decided.')
+                    return redirect('staff:hod_application_detail', pk=pk)
+
                 Approval.objects.create(
-                    application=application,
+                    application=app_locked,
                     level=Approval.Level.HOD,
                     authority=request.user,
                     decision=decision,
@@ -875,19 +890,19 @@ def hod_application_detail(request, pk):
                 )
 
                 if decision == Approval.Decision.APPROVED:
-                    application.status = LeaveApplication.Status.APPROVED
-                    application.save()
+                    app_locked.status = LeaveApplication.Status.APPROVED
+                    app_locked.save()
                     messages.success(
                         request,
-                        f'Leave application #{application.id} for student {application.student.roll_number} has been granted FINAL APPROVAL.'
+                        f'Leave application #{app_locked.id} for student {app_locked.student.roll_number} has been granted FINAL APPROVAL.'
                     )
                 else:
-                    application.status = LeaveApplication.Status.REJECTED
-                    application.rejection_stage = 'HOD'
-                    application.save()
+                    app_locked.status = LeaveApplication.Status.REJECTED
+                    app_locked.rejection_stage = 'HOD'
+                    app_locked.save()
                     messages.warning(
                         request,
-                        f'Leave application #{application.id} for student {application.student.roll_number} has been REJECTED at final stage.'
+                        f'Leave application #{app_locked.id} for student {app_locked.student.roll_number} has been REJECTED at final stage.'
                     )
 
             return redirect('staff:hod_pending')
