@@ -135,7 +135,7 @@ class PublicWebsiteTests(TestCase):
         self.assertContains(res_terms, 'Terms and Conditions')
 
     def test_auth_pages_contain_home_page_notation(self):
-        """Test Login, Student Registration, and Staff Registration pages contain Home page notation."""
+        """Test Login, Student Registration, and Staff Registration pages contain footer Home navigation."""
         home_url = reverse('core:home')
         auth_urls = [
             reverse('accounts:login'),
@@ -145,6 +145,6 @@ class PublicWebsiteTests(TestCase):
         for url in auth_urls:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
-            self.assertContains(response, 'Back to Home')
             self.assertContains(response, 'Return to Home Page')
             self.assertContains(response, f'href="{home_url}"')
+            self.assertNotContains(response, 'auth-home-nav')
