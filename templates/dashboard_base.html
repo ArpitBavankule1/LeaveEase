@@ -6,7 +6,15 @@
 
     <!-- Sidebar -->
     <aside class="sidebar">
-        <div class="sidebar__brand">LeaveEase</div>
+        <div class="sidebar__brand" style="display: flex; align-items: center; gap: 10px; padding: 14px 18px;">
+            <img src="{% static 'images/asm_logo.png' %}" alt="ASM Logo" style="height: 38px; width: auto; object-fit: contain;">
+            <div>
+                <div style="font-size: 1.15rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.3px;">
+                    <span style="color: #0072bc;">Leave</span><span style="color: #48bb78;">Ease</span>
+                </div>
+                <div style="font-size: 0.65rem; font-weight: 700; color: #64748b; letter-spacing: 0.5px;">ASM INSTITUTION</div>
+            </div>
+        </div>
         <ul class="sidebar__nav">
             {% block sidebar_nav %}{% endblock %}
         </ul>

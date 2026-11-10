@@ -232,3 +232,4 @@ def parse_attendance_file(file_obj, default_teaching_days=100):
         })
 
     return parsed_rows, parse_errors
+

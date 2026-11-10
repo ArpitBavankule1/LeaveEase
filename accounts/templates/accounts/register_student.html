@@ -1,12 +1,26 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Register – LeaveEase{% endblock %}
+{% block title %}Student Registration – LeaveEase | ASM Group of Institutes{% endblock %}
 
 {% block body %}
 <div class="auth-page">
     <div class="auth-card auth-card--wide">
-        <h1 class="auth-card__title">Student Registration</h1>
-        <p class="auth-card__subtitle">Create your LeaveEase account</p>
+        <!-- ASM Official Logo & LeaveEase Branding -->
+        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
+                <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 85px; width: auto; object-fit: contain;">
+            </div>
+            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
+                Audyogik Shikshan Mandal (ASM Group)
+            </div>
+            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.75rem; letter-spacing: -0.5px;">
+                <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: #48bb78; font-weight: 800;">Ease</span> &bull; Student Registration
+            </h1>
+            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
+                Enrolled Student Account Creation Portal &bull; ASM Institutions
+            </p>
+        </div>
 
         {% if form.non_field_errors %}
         <ul class="non-field-errors">
