@@ -1,0 +1,343 @@
+{% extends "public/base_public.html" %}
+{% load static %}
+
+{% block title %}LeaveEase | College Leave Application Management System – ASM Institution{% endblock %}
+
+{% block content %}
+<!-- ==========================================================================
+     Hero Section
+     ========================================================================== -->
+<section class="hero-section">
+    <div class="public-container">
+        <div class="hero-grid">
+            <!-- Left Hero Content -->
+            <div>
+                <div class="section-badge">
+                    <span>&#9733;</span> ASM Institution Official Portal
+                </div>
+                <h1 class="hero-title">
+                    Simplifying College <span class="text-highlight">Leave Management</span>
+                </h1>
+                <p class="hero-desc">
+                    Apply for leave online, track your application status, and receive approvals through a transparent digital process.
+                </p>
+                <div class="hero-buttons">
+                    <a href="{{ apply_url }}" class="btn-primary">
+                        <span>&#10148;</span> Apply for Leave
+                    </a>
+                    <a href="{% url 'accounts:login' %}" class="btn-outline-navy">
+                        <span>&#8594;</span> Login to Dashboard
+                    </a>
+                </div>
+            </div>
+
+            <!-- Right Hero Image with Floating Badge -->
+            <div class="hero-image-wrapper">
+                <img src="{% static 'images/hero-students.jpg' %}" alt="Students using LeaveEase digital portal">
+                <div class="hero-floating-badge">
+                    <span>&#10003;</span> 100% Digital &amp; Paperless System
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Quick Features Strip -->
+        <div class="quick-features-strip">
+            <div class="features-strip-grid">
+                <div class="quick-feature-item">
+                    <div class="quick-feature-icon">&#128196;</div>
+                    <div class="quick-feature-title">Online Applications</div>
+                    <div class="quick-feature-sub">Instant submission</div>
+                </div>
+                <div class="quick-feature-item">
+                    <div class="quick-feature-icon">&#9881;</div>
+                    <div class="quick-feature-title">Approval Workflow</div>
+                    <div class="quick-feature-sub">Mentor &rarr; Teacher &rarr; HOD</div>
+                </div>
+                <div class="quick-feature-item">
+                    <div class="quick-feature-icon">&#128200;</div>
+                    <div class="quick-feature-title">Live Status Tracking</div>
+                    <div class="quick-feature-sub">Real-time visibility</div>
+                </div>
+                <div class="quick-feature-item">
+                    <div class="quick-feature-icon">&#128206;</div>
+                    <div class="quick-feature-title">Document Upload</div>
+                    <div class="quick-feature-sub">Medical &amp; proof support</div>
+                </div>
+                <div class="quick-feature-item">
+                    <div class="quick-feature-icon">&#128197;</div>
+                    <div class="quick-feature-title">Leave History</div>
+                    <div class="quick-feature-sub">Auditable records</div>
+                </div>
+                <div class="quick-feature-item">
+                    <div class="quick-feature-icon">&#128737;</div>
+                    <div class="quick-feature-title">Secure Access</div>
+                    <div class="quick-feature-sub">Role-based controls</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================================================
+     About LeaveEase Section (Preview)
+     ========================================================================== -->
+<section class="about-preview-section">
+    <div class="public-container">
+        <div class="about-preview-card">
+            <div>
+                <div class="section-badge">About System</div>
+                <h2>About LeaveEase</h2>
+                <p>
+                    LeaveEase is a web-based College Leave Application Management System developed to simplify the traditional paper-based leave application process. It provides a centralized digital platform where students can submit leave applications online and authorized faculty members can review and manage requests efficiently.
+                </p>
+                <div class="about-badge-list">
+                    <span class="about-badge-item">&#10003; Centralized Leave Records</span>
+                    <span class="about-badge-item">&#10003; Structured Workflow</span>
+                    <span class="about-badge-item">&#10003; Transparent Approvals</span>
+                    <span class="about-badge-item">&#10003; ASM Institution Standard</span>
+                </div>
+                <div>
+                    <a href="{% url 'core:about' %}" class="btn-primary">
+                        Read More &rarr;
+                    </a>
+                </div>
+            </div>
+            <div>
+                <div class="campus-preview-card" style="box-shadow: var(--shadow-md);">
+                    <img src="{% static 'images/campus-building.jpg' %}" alt="ASM Institution Campus" style="height: 240px; width: 100%; object-fit: cover;">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================================================
+     How It Works Section (5-Step Workflow)
+     ========================================================================== -->
+<section class="workflow-section">
+    <div class="public-container">
+        <div style="text-align: center; margin-bottom: 48px;">
+            <div class="section-badge">Workflow Architecture</div>
+            <h2 class="section-title">How It Works</h2>
+            <p class="section-subtitle" style="margin: 0 auto;">
+                A transparent, structured 5-step approval workflow ensuring academic accountability and speedy decisions.
+            </p>
+        </div>
+
+        <div class="workflow-steps-grid">
+            <!-- Step 1 -->
+            <div class="workflow-step-card">
+                <div class="step-number">1</div>
+                <div class="step-icon">&#128100;</div>
+                <h3 class="step-title">Student Applies</h3>
+                <p class="step-desc">
+                    Student submits leave application online with duration, reason, and optional supporting documents.
+                </p>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="workflow-step-card">
+                <div class="step-number">2</div>
+                <div class="step-icon">&#128269;</div>
+                <h3 class="step-title">Mentor Reviews</h3>
+                <p class="step-desc">
+                    Faculty mentor evaluates the student's request, adds guidance remarks, and recommends approval or rejection.
+                </p>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="workflow-step-card">
+                <div class="step-number">3</div>
+                <div class="step-icon">&#128101;</div>
+                <h3 class="step-title">Class Teacher Reviews</h3>
+                <p class="step-desc">
+                    Class teacher examines academic attendance impact, adds class remarks, and routes forward.
+                </p>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="workflow-step-card">
+                <div class="step-number">4</div>
+                <div class="step-icon">&#9881;</div>
+                <h3 class="step-title">HOD Final Approval</h3>
+                <p class="step-desc">
+                    Head of Department serves as the final executive approval authority, conducting comprehensive review.
+                </p>
+            </div>
+
+            <!-- Step 5 -->
+            <div class="workflow-step-card final-decision">
+                <div class="step-number">&#10003;</div>
+                <div class="step-icon" style="color: var(--accent-green);">&#128227;</div>
+                <h3 class="step-title">Approved / Rejected</h3>
+                <p class="step-desc">
+                    Final status is recorded in the institutional database and the student receives instant notification.
+                </p>
+            </div>
+        </div>
+
+        <!-- Workflow Rule Callout -->
+        <div class="workflow-rule-callout">
+            <span style="font-size: 1.6rem; color: var(--accent-green);">&#9432;</span>
+            <div>
+                <strong>Important Approval Policy:</strong> The HOD is the final approval authority. If either the Mentor or Class Teacher rejects an application, the workflow stops immediately and the student receives the rejected status with official remarks.
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================================================
+     Key Features Section (6 Cards)
+     ========================================================================== -->
+<section class="features-section">
+    <div class="public-container">
+        <div style="text-align: center; margin-bottom: 48px;">
+            <div class="section-badge">Key Capabilities</div>
+            <h2 class="section-title">Built for Modern Academic Administration</h2>
+            <p class="section-subtitle" style="margin: 0 auto;">
+                LeaveEase equips students and faculty with purpose-built tools to simplify campus operations.
+            </p>
+        </div>
+
+        <div class="features-grid-3x2">
+            <!-- Feature 1 -->
+            <div class="feature-card">
+                <div class="feature-card-icon">&#128196;</div>
+                <h3 class="feature-card-title">Online Leave Applications</h3>
+                <p class="feature-card-text">
+                    Apply for leave anytime without paper forms or physical signatures. Submit leave duration and detailed academic justification directly online.
+                </p>
+            </div>
+
+            <!-- Feature 2 -->
+            <div class="feature-card">
+                <div class="feature-card-icon">&#9878;</div>
+                <h3 class="feature-card-title">Approval Workflow</h3>
+                <p class="feature-card-text">
+                    Multi-tier hierarchical routing through Mentor &rarr; Class Teacher &rarr; HOD guarantees thorough academic review at each administrative level.
+                </p>
+            </div>
+
+            <!-- Feature 3 -->
+            <div class="feature-card">
+                <div class="feature-card-icon">&#128200;</div>
+                <h3 class="feature-card-title">Application Tracking</h3>
+                <p class="feature-card-text">
+                    Track the live status of all applications (Pending Mentor, Pending Class Teacher, Pending HOD, Approved, Rejected) with full visibility.
+                </p>
+            </div>
+
+            <!-- Feature 4 -->
+            <div class="feature-card">
+                <div class="feature-card-icon">&#128206;</div>
+                <h3 class="feature-card-title">Document Upload</h3>
+                <p class="feature-card-text">
+                    Securely attach medical certificates, event permission letters, or official evidence directly to any leave application.
+                </p>
+            </div>
+
+            <!-- Feature 5 -->
+            <div class="feature-card">
+                <div class="feature-card-icon">&#128197;</div>
+                <h3 class="feature-card-title">Leave History</h3>
+                <p class="feature-card-text">
+                    Access an auditable institutional record of previously submitted applications, faculty remarks, and historical leave patterns across semesters.
+                </p>
+            </div>
+
+            <!-- Feature 6 -->
+            <div class="feature-card">
+                <div class="feature-card-icon">&#128737;</div>
+                <h3 class="feature-card-title">Secure Access</h3>
+                <p class="feature-card-text">
+                    Robust role-based access control (RBAC) ensures distinct and protected portals for Students, Mentors, Class Teachers, and HODs.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==========================================================================
+     Benefits Section (6 Cards on Navy Background)
+     ========================================================================== -->
+<section class="benefits-section">
+    <div class="public-container">
+        <div style="text-align: center; margin-bottom: 48px;">
+            <div class="section-badge" style="background: rgba(255,255,255,0.15); color: #C5D7ED;">Transforming College Administration</div>
+            <h2 class="section-title">Key Institutional Benefits</h2>
+            <p class="section-subtitle" style="margin: 0 auto;">
+                Delivering transparency, speed, and accountability to ASM Institution's students and faculty.
+            </p>
+        </div>
+
+        <div class="benefits-grid">
+            <!-- Benefit 1 -->
+            <div class="benefit-card">
+                <div class="benefit-check">&#10003;</div>
+                <div>
+                    <h3 class="benefit-title">Reduced Paperwork</h3>
+                    <p class="benefit-desc">
+                        Eliminates manual application forms, handwriting illegibility, and lost physical documents across campus.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Benefit 2 -->
+            <div class="benefit-card">
+                <div class="benefit-check">&#10003;</div>
+                <div>
+                    <h3 class="benefit-title">Faster Approval Process</h3>
+                    <p class="benefit-desc">
+                        Direct digital routing eliminates physical queuing outside faculty cabins, cutting approval turnaround from days to hours.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Benefit 3 -->
+            <div class="benefit-card">
+                <div class="benefit-check">&#10003;</div>
+                <div>
+                    <h3 class="benefit-title">Transparent Application Tracking</h3>
+                    <p class="benefit-desc">
+                        Students can track exactly which faculty member has the file and view status updates in real time.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Benefit 4 -->
+            <div class="benefit-card">
+                <div class="benefit-check">&#10003;</div>
+                <div>
+                    <h3 class="benefit-title">Centralized Leave Records</h3>
+                    <p class="benefit-desc">
+                        Institutional database preserves an accurate, tamper-proof audit trail for academic compliance and accreditation.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Benefit 5 -->
+            <div class="benefit-card">
+                <div class="benefit-check">&#10003;</div>
+                <div>
+                    <h3 class="benefit-title">Better Communication</h3>
+                    <p class="benefit-desc">
+                        Faculty remarks and status notifications ensure clear communication between students and faculty members.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Benefit 6 -->
+            <div class="benefit-card">
+                <div class="benefit-check">&#10003;</div>
+                <div>
+                    <h3 class="benefit-title">Easy Access to History</h3>
+                    <p class="benefit-desc">
+                        Students and faculty can review past leave records, attendance trends, and departmental reports at any time.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+

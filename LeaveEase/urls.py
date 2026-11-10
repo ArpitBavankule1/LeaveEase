@@ -20,6 +20,6 @@ urlpatterns = [
     path('calendar/', include('calendar_management.urls')),
     path('reports/', include('reports.urls')),
 
-    # Root landing redirect
-    path('', account_views.login_view, name='home'),
+    # Public Website (Home, About Us, Contact Us)
+    path('', include('core.urls')),
 ]

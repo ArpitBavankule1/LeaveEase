@@ -1,0 +1,169 @@
+{% extends "public/base_public.html" %}
+{% load static %}
+
+{% block title %}Contact Us | LeaveEase – ASM Institution{% endblock %}
+
+{% block content %}
+<!-- Page Banner Header -->
+<section class="page-banner">
+    <div class="public-container">
+        <h1 class="page-banner-title">Contact Us</h1>
+        <p class="page-banner-subtitle">
+            Have questions or need assistance with LeaveEase? Reach out to our campus support desk.
+        </p>
+    </div>
+</section>
+
+<!-- Contact Form and Campus Details Section -->
+<section style="background-color: var(--light-bg); padding: 20px 0 70px 0;">
+    <div class="public-container">
+        <div class="contact-layout-grid">
+            <!-- Left Column: Contact Information & Campus Photo -->
+            <div class="contact-info-panel">
+                <div class="section-badge">Get in Touch</div>
+                <h2>Connect With Support</h2>
+                <p>
+                    For queries regarding leave application statuses, role privileges, or technical difficulties on the LeaveEase platform, please use the contact details below or submit the message form.
+                </p>
+
+                <!-- Details List -->
+                <div class="contact-details-list">
+                    <!-- Institution Address -->
+                    <div class="contact-detail-item">
+                        <div class="contact-detail-icon">&#127979;</div>
+                        <div>
+                            <div class="contact-detail-title">ASM Institution Campus</div>
+                            <div class="contact-detail-value">Audyogik Shikshan Mandal</div>
+                            <div class="contact-detail-desc">
+                                MIDC, Block 'C', Chinchwad, Pune &ndash; 411019, Maharashtra, India
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Email Address -->
+                    <div class="contact-detail-item">
+                        <div class="contact-detail-icon">&#9993;</div>
+                        <div>
+                            <div class="contact-detail-title">Email Us</div>
+                            <div class="contact-detail-value">
+                                <a href="mailto:support@leaveease.in">support@leaveease.in</a>
+                            </div>
+                            <div class="contact-detail-desc">
+                                Institutional inquiries: info@asmedu.org
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Phone Number -->
+                    <div class="contact-detail-item">
+                        <div class="contact-detail-icon">&#9742;</div>
+                        <div>
+                            <div class="contact-detail-title">Call Us</div>
+                            <div class="contact-detail-value">+91 98765 43210</div>
+                            <div class="contact-detail-desc">
+                                College Office: 020-27475090 / 27478666
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Office Hours -->
+                    <div class="contact-detail-item">
+                        <div class="contact-detail-icon">&#128337;</div>
+                        <div>
+                            <div class="contact-detail-title">Office Hours</div>
+                            <div class="contact-detail-value">Mon &ndash; Fri: 9:00 AM &ndash; 5:00 PM</div>
+                            <div class="contact-detail-desc">
+                                Closed on Sundays and official academic holidays
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campus Preview Card -->
+                <div class="campus-preview-card">
+                    <img src="{% static 'images/campus-building.jpg' %}" alt="ASM Institution Campus" style="height: 180px; width: 100%; object-fit: cover;">
+                </div>
+            </div>
+
+            <!-- Right Column: Send Us a Message Card -->
+            <div>
+                <div class="contact-form-card">
+                    <h3 class="contact-form-title">Send Us a Message</h3>
+
+                    <form method="post" action="{% url 'core:contact' %}" novalidate>
+                        {% csrf_token %}
+
+                        <!-- Full Name Field -->
+                        <div class="form-group">
+                            <label for="{{ form.full_name.id_for_label }}">
+                                Full Name <span style="color: #d32f2f;">*</span>
+                            </label>
+                            {{ form.full_name }}
+                            {% if form.full_name.errors %}
+                                <ul class="errorlist">
+                                    {% for error in form.full_name.errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
+
+                        <!-- Email Address Field -->
+                        <div class="form-group">
+                            <label for="{{ form.email.id_for_label }}">
+                                Email Address <span style="color: #d32f2f;">*</span>
+                            </label>
+                            {{ form.email }}
+                            {% if form.email.errors %}
+                                <ul class="errorlist">
+                                    {% for error in form.email.errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
+
+                        <!-- Subject Dropdown -->
+                        <div class="form-group">
+                            <label for="{{ form.subject.id_for_label }}">
+                                Subject <span style="color: #d32f2f;">*</span>
+                            </label>
+                            {{ form.subject }}
+                            {% if form.subject.errors %}
+                                <ul class="errorlist">
+                                    {% for error in form.subject.errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
+
+                        <!-- Message Textarea -->
+                        <div class="form-group">
+                            <label for="{{ form.message.id_for_label }}">
+                                Message <span style="color: #d32f2f;">*</span>
+                            </label>
+                            {{ form.message }}
+                            {% if form.message.errors %}
+                                <ul class="errorlist">
+                                    {% for error in form.message.errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div style="margin-top: 24px;">
+                            <button type="submit" class="btn-primary" style="width: 100%;">
+                                <span>&#10148;</span> Submit Message
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+

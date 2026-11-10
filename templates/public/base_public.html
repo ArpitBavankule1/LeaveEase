@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/public.css' %}">
+{% block public_extra_head %}{% endblock %}
+{% endblock %}
+
+{% block body %}
+<!-- Top Institutional Notice Bar -->
+<div class="top-notice-bar">
+    <div class="public-container">
+        <span>
+            <strong>ASM Institution</strong> (Audyogik Shikshan Mandal) • Since 1983 • Education • Research • Consultancy
+        </span>
+        <span>
+            LeaveEase Official College Portal
+        </span>
+    </div>
+</div>
+
+<!-- Main Sticky Header & Navigation Bar -->
+<header class="site-header">
+    <div class="public-container">
+        <nav class="site-navbar">
+            <!-- Institutional & Project Logos -->
+            <a href="{% url 'core:home' %}" class="navbar-brand" title="LeaveEase - ASM Institution">
+                <img src="{% static 'images/asm-logo.png' %}" alt="ASM Institution Logo" class="brand-logo-asm">
+                <div class="brand-divider" aria-hidden="true"></div>
+                <img src="{% static 'images/leaveease-logo.svg' %}" alt="LeaveEase Logo" class="brand-logo-leaveease">
+            </a>
+
+            <!-- Pure CSS Mobile Hamburger Toggle (Strictly Zero JavaScript) -->
+            <input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle Navigation Menu">
+            <label for="nav-toggle" class="nav-hamburger-label" title="Toggle Menu">&#9776;</label>
+
+            <!-- Navigation Links -->
+            <ul class="navbar-menu">
+                <li>
+                    <a href="{% url 'core:home' %}" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Home</a>
+                </li>
+                <li>
+                    <a href="{% url 'core:about' %}" class="nav-link {% if active_nav == 'about' %}active{% endif %}">About Us</a>
+                </li>
+                <li>
+                    <a href="{% url 'core:contact' %}" class="nav-link {% if active_nav == 'contact' %}active{% endif %}">Contact Us</a>
+                </li>
+            </ul>
+
+            <!-- Auth Action Buttons -->
+            <div class="navbar-actions">
+                {% if user.is_authenticated %}
+                    {% if user.is_student %}
+                        <a href="{% url 'students:dashboard' %}" class="btn-nav-login">
+                            <span>&#128100;</span> Dashboard
+                        </a>
+                        <a href="{% url 'students:apply_leave' %}" class="btn-nav-register">
+                            <span>&#9998;</span> Apply Leave
+                        </a>
+                    {% elif user.is_staff_member %}
+                        <a href="{% url 'staff:dashboard' %}" class="btn-nav-register">
+                            <span>&#128100;</span> Staff Dashboard
+                        </a>
+                    {% else %}
+                        <a href="/admin/" class="btn-nav-login">
+                            <span>&#9881;</span> Admin
+                        </a>
+                    {% endif %}
+                {% else %}
+                    <a href="{% url 'accounts:login' %}" class="btn-nav-login">
+                        <span>&#128100;</span> Login
+                    </a>
+                    <a href="{% url 'accounts:register_student' %}" class="btn-nav-register">
+                        <span>&#10010;</span> Register
+                    </a>
+                {% endif %}
+            </div>
+        </nav>
+    </div>
+</header>
+
+<!-- Global Django Messages Framework Notification Container -->
+{% if messages %}
+<div class="public-container" style="margin-top: 20px;">
+    {% for message in messages %}
+    <div style="padding: 14px 20px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; font-size: 0.95rem; {% if message.tags == 'success' %}background-color: #EBF8EE; color: #237A33; border: 1.5px solid #A8E3B6;{% elif message.tags == 'error' %}background-color: #FDE8E8; color: #9B1C1C; border: 1.5px solid #F8B4B4;{% else %}background-color: #EBF5FB; color: #1B588C; border: 1.5px solid #B4D7F8;{% endif %}">
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Page Main Content Block -->
+<main>
+    {% block content %}{% endblock %}
+</main>
+
+<!-- Comprehensive Institutional Footer -->
+<footer class="site-footer">
+    <div class="public-container">
+        <div class="footer-top-grid">
+            <!-- Brand & Description Column -->
+            <div class="footer-brand-col">
+                <div class="footer-logos">
+                    <img src="{% static 'images/asm-logo.png' %}" alt="ASM Institution" class="footer-logo-asm">
+                    <img src="{% static 'images/leaveease-logo.svg' %}" alt="LeaveEase" class="footer-logo-leaveease">
+                </div>
+                <p class="footer-brand-desc">
+                    LeaveEase is the official College Leave Application Management System for ASM Institution. It digitizes paper-based leave workflows with a transparent, structured approval process from Student to Mentor, Class Teacher, and HOD.
+                </p>
+                <div style="margin-top: 14px; font-size: 0.82rem; color: #8CA9CE;">
+                    A Project by <strong>ASM Institution</strong> • Audyogik Shikshan Mandal
+                </div>
+            </div>
+
+            <!-- Quick Links Column -->
+            <div>
+                <h4 class="footer-col-title">Quick Navigation</h4>
+                <ul class="footer-links-list">
+                    <li><a href="{% url 'core:home' %}">Home</a></li>
+                    <li><a href="{% url 'core:about' %}">About Us</a></li>
+                    <li><a href="{% url 'core:contact' %}">Contact Us</a></li>
+                    <li><a href="{% url 'accounts:login' %}">Portal Login</a></li>
+                    <li><a href="{% url 'accounts:register_student' %}">Student Registration</a></li>
+                    <li><a href="{% url 'accounts:register_staff' %}">Staff Registration</a></li>
+                </ul>
+            </div>
+
+            <!-- Governance & Contact Column -->
+            <div>
+                <h4 class="footer-col-title">Institutional Governance</h4>
+                <ul class="footer-links-list">
+                    <li><span style="color: #A0B9D6; font-size: 0.9rem;">ASM Group of Institutes</span></li>
+                    <li><span style="color: #A0B9D6; font-size: 0.9rem;">Pune &amp; Pimpri Campuses, Maharashtra</span></li>
+                    <li><span style="color: #A0B9D6; font-size: 0.9rem;">Support: support@leaveease.in</span></li>
+                    <li><a href="{% url 'core:privacy' %}">Privacy Policy</a></li>
+                    <li><a href="{% url 'core:terms' %}">Terms and Conditions</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Footer Bottom Bar -->
+        <div class="footer-bottom-bar">
+            <div>
+                &copy; 2026 <strong>LeaveEase</strong> | ASM Institution. All Rights Reserved.
+            </div>
+            <ul class="footer-bottom-links">
+                <li><a href="{% url 'core:home' %}">Home</a></li>
+                <li><a href="{% url 'core:about' %}">About Us</a></li>
+                <li><a href="{% url 'core:contact' %}">Contact Us</a></li>
+                <li><a href="{% url 'core:privacy' %}">Privacy Policy</a></li>
+                <li><a href="{% url 'core:terms' %}">Terms and Conditions</a></li>
+            </ul>
+        </div>
+    </div>
+</footer>
+{% endblock %}

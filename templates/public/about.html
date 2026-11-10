@@ -1,0 +1,147 @@
+{% extends "public/base_public.html" %}
+{% load static %}
+
+{% block title %}About Us | LeaveEase – ASM Institution{% endblock %}
+
+{% block content %}
+<!-- Page Banner Header -->
+<section class="page-banner">
+    <div class="public-container">
+        <h1 class="page-banner-title">About LeaveEase</h1>
+        <p class="page-banner-subtitle">
+            Making College Leave Management Simple, Transparent and Digital.
+        </p>
+    </div>
+</section>
+
+<!-- Main About Content Section -->
+<section style="background-color: var(--light-bg); padding: 20px 0 60px 0;">
+    <div class="public-container">
+        <!-- 2-Column Responsive Layout -->
+        <div class="about-layout-grid">
+            <!-- Left Column: 2x2 Grid of Institutional Statements + Campus Image -->
+            <div>
+                <div class="about-cards-2x2">
+                    <!-- Who We Are -->
+                    <div class="about-block-card">
+                        <div class="about-block-header">
+                            <div class="about-block-icon">&#128101;</div>
+                            <h2 class="about-block-title">Who We Are</h2>
+                        </div>
+                        <p>
+                            LeaveEase is a digital college leave management platform designed to replace traditional paper-based leave applications with an organized and efficient online system for ASM Institution.
+                        </p>
+                    </div>
+
+                    <!-- Our Vision -->
+                    <div class="about-block-card">
+                        <div class="about-block-header">
+                            <div class="about-block-icon" style="color: var(--accent-green);">&#128065;</div>
+                            <h2 class="about-block-title">Our Vision</h2>
+                        </div>
+                        <p>
+                            To support a smart academic environment where students and faculty can manage leave applications and records efficiently, fostering digital empowerment across our campuses.
+                        </p>
+                    </div>
+
+                    <!-- Our Mission -->
+                    <div class="about-block-card">
+                        <div class="about-block-header">
+                            <div class="about-block-icon" style="color: var(--primary-navy);">&#127919;</div>
+                            <h2 class="about-block-title">Our Mission</h2>
+                        </div>
+                        <p>
+                            To simplify the college leave application and approval process through a secure, transparent and user-friendly digital platform that connects students with academic mentors and authorities.
+                        </p>
+                    </div>
+
+                    <!-- Our Objectives -->
+                    <div class="about-block-card">
+                        <div class="about-block-header">
+                            <div class="about-block-icon">&#9745;</div>
+                            <h2 class="about-block-title">Our Objectives</h2>
+                        </div>
+                        <ul class="objectives-checklist">
+                            <li>Reduce manual paperwork and effort</li>
+                            <li>Simplify leave application submission</li>
+                            <li>Maintain centralized leave records</li>
+                            <li>Provide a structured approval workflow</li>
+                            <li>Improve student-faculty communication</li>
+                            <li>Support attendance monitoring &amp; reporting</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Campus Photo Preview -->
+                <div class="campus-preview-card" style="margin-top: 24px;">
+                    <img src="{% static 'images/campus-building.jpg' %}" alt="ASM Institution Campus Building" style="height: 220px; width: 100%; object-fit: cover;">
+                </div>
+            </div>
+
+            <!-- Right Column: Approval Process Flowcard & Workflow Explanation -->
+            <div>
+                <div class="approval-flowcard">
+                    <h3 class="approval-flowcard-title">Our Approval Process</h3>
+
+                    <!-- Flow Step 1 -->
+                    <div class="flow-step-pill">
+                        <span>&#127891;</span> Student
+                    </div>
+                    <div class="flow-arrow-down">&darr;</div>
+
+                    <!-- Flow Step 2 -->
+                    <div class="flow-step-pill">
+                        <span>&#128100;</span> Mentor
+                    </div>
+                    <div class="flow-arrow-down">&darr;</div>
+
+                    <!-- Flow Step 3 -->
+                    <div class="flow-step-pill">
+                        <span>&#128101;</span> Class Teacher
+                    </div>
+                    <div class="flow-arrow-down">&darr;</div>
+
+                    <!-- Flow Step 4 -->
+                    <div class="flow-step-pill">
+                        <span>&#9881;</span> HOD &ndash; Final Decision
+                    </div>
+                    <div class="flow-arrow-down">&darr;</div>
+
+                    <!-- Flow Step 5 -->
+                    <div class="flow-step-pill final-pill">
+                        <span>&#10003;</span> Approved / Rejected
+                    </div>
+
+                    <!-- Flowcard Policy Explanation -->
+                    <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border-color); font-size: 0.88rem; color: var(--text); line-height: 1.6;">
+                        <p style="margin-bottom: 10px;">
+                            <strong>Multi-Tier Hierarchy:</strong> Every leave application is submitted by the student, initially verified by their assigned faculty mentor, reviewed in the context of class attendance by the class teacher, and submitted to the Head of Department (HOD).
+                        </p>
+                        <p style="color: var(--primary-navy); font-weight: 600;">
+                            <strong>Final Authority:</strong> The HOD makes the final approval or rejection decision. If a mentor or class teacher rejects an application, the workflow halts and the student receives the rejected status with official feedback.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Institutional Information Card -->
+        <div class="institution-profile-card">
+            <img src="{% static 'images/asm-logo.png' %}" alt="ASM Institution Official Logo" class="institution-profile-logo">
+            <div>
+                <div class="section-badge" style="margin-bottom: 6px;">Institutional Background</div>
+                <h3 style="font-size: 1.5rem; font-weight: 800; color: var(--primary-navy); margin-bottom: 6px;">
+                    ASM Institution (Audyogik Shikshan Mandal)
+                </h3>
+                <p style="font-size: 1.05rem; font-weight: 700; color: var(--primary-blue); margin-bottom: 8px;">
+                    LeaveEase &ndash; College Leave Application Management System
+                </p>
+                <p style="font-size: 0.92rem; color: var(--text-muted); line-height: 1.6;">
+                    Since its establishment in 1983, Audyogik Shikshan Mandal (ASM Group of Institutes) has been dedicated to quality education, scientific research, and academic innovation. LeaveEase was engineered to serve as the unified digital leave management platform for ASM campuses, aligning institutional discipline with student accessibility.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
