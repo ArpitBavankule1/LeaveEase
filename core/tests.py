@@ -133,3 +133,18 @@ class PublicWebsiteTests(TestCase):
         res_terms = self.client.get(reverse('core:terms'))
         self.assertEqual(res_terms.status_code, 200)
         self.assertContains(res_terms, 'Terms and Conditions')
+
+    def test_auth_pages_contain_home_page_notation(self):
+        """Test Login, Student Registration, and Staff Registration pages contain Home page notation."""
+        home_url = reverse('core:home')
+        auth_urls = [
+            reverse('accounts:login'),
+            reverse('accounts:register_student'),
+            reverse('accounts:register_staff'),
+        ]
+        for url in auth_urls:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'Back to Home')
+            self.assertContains(response, 'Return to Home Page')
+            self.assertContains(response, f'href="{home_url}"')

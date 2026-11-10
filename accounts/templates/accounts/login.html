@@ -6,16 +6,30 @@
 {% block body %}
 <div class="auth-page">
     <div class="auth-card">
+        <!-- Home Page Notation Bar -->
+        <div class="auth-home-nav">
+            <a href="{% url 'core:home' %}" class="auth-home-btn" title="Back to LeaveEase Public Home Page">
+                <span>&#8592;</span> <span>&#127968;</span> Back to Home
+            </a>
+            <span style="font-size: 0.78rem; font-weight: 700; color: #5F738C; letter-spacing: 0.5px; text-transform: uppercase;">
+                ASM Institution
+            </span>
+        </div>
+
         <!-- ASM Official Logo & LeaveEase Branding -->
         <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
             <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
-                <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 90px; width: auto; object-fit: contain;">
+                <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 90px; width: auto; object-fit: contain;">
+                </a>
             </div>
             <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
                 Audyogik Shikshan Mandal (ASM Group)
             </div>
             <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.85rem; letter-spacing: -0.5px;">
-                <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
+                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
+                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
+                </a>
             </h1>
             <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
                 Student Leave &amp; Attendance Management System
@@ -74,6 +88,11 @@
                 </a>
                 <a href="{% url 'accounts:register_staff' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
                     &#128188; Staff Registration
+                </a>
+            </div>
+            <div style="margin-top: 16px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
+                <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
+                    <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
                 </a>
             </div>
         </div>
