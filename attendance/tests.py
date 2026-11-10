@@ -1,7 +1,9 @@
 import datetime
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from accounts.models import Department, User
 from students.models import StudentProfile
 from attendance.models import AttendanceRecord, DailyAttendance, TeachingDay
@@ -184,17 +186,33 @@ class AttendanceModuleViewsTest(TestCase):
             last_name='Department',
             is_staff=True,
         )
-        # Student 1 (Normal Attendance: 80%)
+        self.mentor_user = User.objects.create_user(
+            username='mentor_user',
+            password='Password@123',
+            role=User.Role.MENTOR,
+            first_name='Prof. Faculty',
+            last_name='Mentor',
+        )
+        self.teacher_user = User.objects.create_user(
+            username='teacher_user',
+            password='Password@123',
+            role=User.Role.CLASS_TEACHER,
+            first_name='Prof. Class',
+            last_name='Teacher',
+        )
+        # Student 1 (Normal Attendance: 85%)
         self.st1_user = User.objects.create_user(username='st1', password='Password@123', role=User.Role.STUDENT, first_name='Good', last_name='Student')
         self.st1 = StudentProfile.objects.create(
-            user=self.st1_user, department=self.dept, batch='2026-2028', section='A', roll_number='263101', whatsapp_number='9876543210'
+            user=self.st1_user, department=self.dept, batch='2026-2028', section='A', roll_number='263101', whatsapp_number='9876543210',
+            mentor=self.mentor_user, class_teacher=self.teacher_user,
         )
         self.rec1 = AttendanceRecord.objects.create(student=self.st1, teaching_days=100, present_days=85)
 
         # Student 2 (Low Attendance: 65% -> Red List)
         self.st2_user = User.objects.create_user(username='st2', password='Password@123', role=User.Role.STUDENT, first_name='Low', last_name='Student')
         self.st2 = StudentProfile.objects.create(
-            user=self.st2_user, department=self.dept, batch='2026-2028', section='A', roll_number='263102', whatsapp_number='9876543211'
+            user=self.st2_user, department=self.dept, batch='2026-2028', section='A', roll_number='263102', whatsapp_number='9876543211',
+            mentor=self.mentor_user, class_teacher=self.teacher_user,
         )
         self.rec2 = AttendanceRecord.objects.create(student=self.st2, teaching_days=100, present_days=65)
 
@@ -308,3 +326,109 @@ class AttendanceModuleViewsTest(TestCase):
         self.assertTemplateUsed(response, 'attendance/student_detail.html')
         self.assertContains(response, '65.0%')
         self.assertContains(response, '263102')
+
+    def test_display_attendance_to_all_three_faculty_members(self):
+        """Attendance records are accessible and scoped to all 3 faculty members (Mentor, Class Teacher, HOD)."""
+        # 1. Mentor access
+        self.client.login(username='mentor_user', password='Password@123')
+        res_mentor = self.client.get('/attendance/')
+        self.assertEqual(res_mentor.status_code, 200)
+        self.assertContains(res_mentor, '263101')
+        self.assertContains(res_mentor, '263102')
+        self.assertContains(res_mentor, '85.0%')
+        self.assertContains(res_mentor, '65.0%')
+        self.client.logout()
+
+        # 2. Class Teacher access
+        self.client.login(username='teacher_user', password='Password@123')
+        res_teacher = self.client.get('/attendance/')
+        self.assertEqual(res_teacher.status_code, 200)
+        self.assertContains(res_teacher, 'Class Attendance &amp; Student Roster')
+        self.assertContains(res_teacher, 'Import Attendance')
+        self.assertContains(res_teacher, '263101')
+        self.assertContains(res_teacher, '263102')
+        self.client.logout()
+
+        # 3. HOD access
+        self.client.login(username='hod_user', password='Password@123')
+        res_hod = self.client.get('/attendance/')
+        self.assertEqual(res_hod.status_code, 200)
+        self.assertContains(res_hod, 'Department Student Attendance &amp; Teaching Days')
+        self.assertContains(res_hod, '263101')
+        self.assertContains(res_hod, '263102')
+        self.client.logout()
+
+    def test_class_teacher_import_attendance_csv(self):
+        """Class Teacher imports attendance records from a CSV file; database is updated accurately."""
+        self.client.login(username='teacher_user', password='Password@123')
+
+        csv_content = (
+            "Roll Number,Student Name,Section,Teaching Days,Present Days\n"
+            "263101,Good Student,A,120,110\n"
+            "263102,Low Student,A,120,70\n"
+        ).encode('utf-8')
+        csv_file = SimpleUploadedFile("attendance_batch.csv", csv_content, content_type="text/csv")
+
+        response = self.client.post('/attendance/import/', {
+            'file': csv_file,
+            'default_teaching_days': 120,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Successfully imported attendance records for 2 student(s)')
+
+        # Verify DB updates
+        self.rec1.refresh_from_db()
+        self.assertEqual(self.rec1.teaching_days, 120)
+        self.assertEqual(self.rec1.present_days, 110)
+        self.assertEqual(self.rec1.percentage, 91.7)
+        self.assertFalse(self.rec1.is_low_attendance)
+
+        self.rec2.refresh_from_db()
+        self.assertEqual(self.rec2.teaching_days, 120)
+        self.assertEqual(self.rec2.present_days, 70)
+        self.assertEqual(self.rec2.percentage, 58.3)
+        self.assertTrue(self.rec2.is_low_attendance)
+
+    def test_class_teacher_import_attendance_validation_errors(self):
+        """Validation skips and reports rows where present days > teaching days or unknown roll numbers."""
+        self.client.login(username='teacher_user', password='Password@123')
+
+        csv_content = (
+            "Roll Number,Student Name,Section,Teaching Days,Present Days\n"
+            "263101,Good Student,A,100,115\n"   # Invalid: present > teaching
+            "999999,Unknown Student,A,100,80\n" # Invalid: student not found
+        ).encode('utf-8')
+        csv_file = SimpleUploadedFile("invalid_attendance.csv", csv_content, content_type="text/csv")
+
+        response = self.client.post('/attendance/import/', {
+            'file': csv_file,
+            'default_teaching_days': 100,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'cannot exceed Teaching Days')
+        self.assertContains(response, 'No enrolled student found with Roll Number')
+        self.assertContains(response, '999999')
+
+    def test_download_attendance_template(self):
+        """Class Teacher downloads CSV template pre-filled with class roll numbers."""
+        self.client.login(username='teacher_user', password='Password@123')
+        response = self.client.get('/attendance/import/template/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertIn('LeaveEase_Attendance_Template.csv', response['Content-Disposition'])
+        self.assertContains(response, '263101')
+        self.assertContains(response, '263102')
+
+    def test_import_role_permission_restrictions(self):
+        """Students and Mentors are blocked from the import attendance endpoint (403)."""
+        # Student -> 403
+        self.client.login(username='st1', password='Password@123')
+        res_st = self.client.get('/attendance/import/')
+        self.assertEqual(res_st.status_code, 403)
+        self.client.logout()
+
+        # Mentor -> 403
+        self.client.login(username='mentor_user', password='Password@123')
+        res_mentor = self.client.get('/attendance/import/')
+        self.assertEqual(res_mentor.status_code, 403)
+        self.client.logout()

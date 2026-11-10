@@ -1,7 +1,7 @@
 {% extends "attendance/base_attendance.html" %}
 
 {% block title %}Attendance Overview – LeaveEase{% endblock %}
-{% block page_title %}Student Attendance &amp; Teaching Days Management{% endblock %}
+{% block page_title %}{{ page_heading }}{% endblock %}
 
 {% block content %}
 <!-- Metrics Cards -->
@@ -9,11 +9,11 @@
     <div class="card stat-card" style="border-left: 4px solid var(--color-primary);">
         <span class="stat-card__label">Enrolled Students Tracked</span>
         <span class="stat-card__value" style="color: var(--color-primary);">{{ total_students }}</span>
-        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Department enrollment</small>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Under your faculty scope</small>
     </div>
 
     <div class="card stat-card" style="border-left: 4px solid var(--color-success);">
-        <span class="stat-card__label">Department Average</span>
+        <span class="stat-card__label">Cumulative Average</span>
         <span class="stat-card__value" style="color: var(--color-success);">{{ avg_percentage }}%</span>
         <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Formula: (Present / Teaching) &times; 100</small>
     </div>
@@ -29,7 +29,7 @@
     <div class="card stat-card" style="border-left: 4px solid #6f42c1;">
         <span class="stat-card__label">Official Teaching Days</span>
         <span class="stat-card__value" style="color: #6f42c1;">{{ teaching_days_count }}</span>
-        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Declared by HOD</small>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Declared by Department HOD</small>
     </div>
 </div>
 
@@ -37,7 +37,18 @@
 <div class="card" style="margin-bottom: 24px;">
     <h3 class="card__title" style="margin-bottom: 16px;">Attendance Operations</h3>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-        {% if request.user.is_hod or request.user.is_class_teacher %}
+        {% if can_import %}
+        <a href="{% url 'attendance:import_attendance' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-primary-light); background: #f0f7ff;">
+            <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#128190; Import Attendance (CSV / Excel)
+            </strong>
+            <span style="color: var(--color-gray-700); font-size: 0.85rem;">
+                Upload class attendance spreadsheets (.csv or .xlsx) to batch update teaching and present days.
+            </span>
+        </a>
+        {% endif %}
+
+        {% if can_record %}
         <a href="{% url 'attendance:record_attendance' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200);">
             <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
                 &#9997; Record Daily Attendance
@@ -48,7 +59,16 @@
         </a>
         {% endif %}
 
-        {% if request.user.is_hod %}
+        <a href="{% url 'attendance:red_list' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-danger-light); background: #fff8f8;">
+            <strong style="color: var(--color-danger); display: block; font-size: 1rem; margin-bottom: 4px;">
+                &#9888; View Red List (&lt;75%)
+            </strong>
+            <span style="color: var(--color-gray-700); font-size: 0.85rem;">
+                Roster of students with critical attendance deficit strictly below the 75% policy threshold.
+            </span>
+        </a>
+
+        {% if can_manage_teaching %}
         <a href="{% url 'attendance:manage_teaching_days' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200);">
             <strong style="color: #6f42c1; display: block; font-size: 1rem; margin-bottom: 4px;">
                 &#128197; Manage Teaching Days
@@ -59,16 +79,7 @@
         </a>
         {% endif %}
 
-        <a href="{% url 'attendance:red_list' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-danger-light); background: #fff8f8;">
-            <strong style="color: var(--color-danger); display: block; font-size: 1rem; margin-bottom: 4px;">
-                &#9888; View Red List (&lt;75%)
-            </strong>
-            <span style="color: var(--color-gray-700); font-size: 0.85rem;">
-                Immediate roster of all students with critical attendance deficit below 75%.
-            </span>
-        </a>
-
-        {% if request.user.is_hod or request.user.is_class_teacher %}
+        {% if can_record %}
         <a href="{% url 'attendance:reports' %}" class="card" style="text-decoration: none; padding: 16px; border: 1px solid var(--color-gray-200);">
             <strong style="color: var(--color-primary); display: block; font-size: 1rem; margin-bottom: 4px;">
                 &#128202; Periodic Reports
@@ -81,6 +92,115 @@
     </div>
 </div>
 
+<!-- Student Attendance Roster Table -->
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 class="card__title" style="margin: 0 0 4px 0;">Student Attendance Standing Roster</h3>
+            <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
+                Showing cumulative attendance records calculated as <code>(Present Days / Teaching Days) &times; 100</code>
+            </p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            {% if can_import %}
+            <a href="{% url 'attendance:import_attendance' %}" class="btn btn--primary btn--sm">
+                &#128190; Import Attendance
+            </a>
+            {% endif %}
+            <a href="{% url 'attendance:red_list' %}" class="btn btn--outline btn--sm" style="color: var(--color-danger); border-color: var(--color-danger);">
+                &#9888; View Red List ({{ red_list_count }})
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <form method="get" action="" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 20px;">
+        <div style="flex: 1; min-width: 200px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search Student</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="Search by Roll Number or Name..." class="form-input" style="width: 100%;">
+        </div>
+        <div style="width: 180px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Filter Section</label>
+            <select name="section" class="form-select" style="width: 100%;">
+                <option value="">All Sections</option>
+                {% for sec in sections %}
+                    {% if sec %}
+                    <option value="{{ sec }}" {% if section_filter == sec %}selected{% endif %}>Section {{ sec }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn--primary btn--sm">Filter</button>
+            {% if search_query or section_filter %}
+                <a href="{% url 'attendance:overview' %}" class="btn btn--outline btn--sm">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if records %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Roll Number</th>
+                    <th>Student Name</th>
+                    <th>Section</th>
+                    <th>Teaching Days</th>
+                    <th>Present Days</th>
+                    <th>Attendance %</th>
+                    <th>Standing</th>
+                    <th>Mentor</th>
+                    <th>Class Teacher</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in records %}
+                <tr style="{% if rec.is_low_attendance %}background: #fff8f8;{% endif %}">
+                    <td><code>{{ rec.student.roll_number }}</code></td>
+                    <td><strong>{{ rec.student.user.get_full_name }}</strong></td>
+                    <td>Section {{ rec.student.section }}</td>
+                    <td>{{ rec.teaching_days }}</td>
+                    <td><strong>{{ rec.present_days }}</strong></td>
+                    <td>
+                        <span style="font-size: 1.1rem; font-weight: 800; color: {% if rec.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
+                            {{ rec.percentage }}%
+                        </span>
+                    </td>
+                    <td>
+                        {% if rec.is_low_attendance %}
+                            <span class="badge badge--rejected">
+                                &#9888; Below 75% (Deficit: {{ rec.deficit_days }} days)
+                            </span>
+                        {% else %}
+                            <span class="badge badge--approved">
+                                &#10003; Eligible (&ge;75%)
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td><small>{{ rec.student.mentor.get_full_name|default:"Not Assigned" }}</small></td>
+                    <td><small>{{ rec.student.class_teacher.get_full_name|default:"Not Assigned" }}</small></td>
+                    <td>
+                        <a href="{% url 'attendance:student_detail' rec.student.pk %}" class="btn btn--outline btn--sm">
+                            View Logs
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 40px 16px; color: var(--color-gray-500);">
+        <p style="font-size: 1.1rem; margin-bottom: 6px;">No attendance records found matching your selection.</p>
+        {% if can_import %}
+        <p style="font-size: 0.85rem; margin: 0;">Use "Import Attendance" to batch load records from CSV or Excel.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
 <!-- Recent Attendance Entries Table -->
 <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
@@ -90,8 +210,8 @@
                 Latest attendance entries logged per student and date.
             </p>
         </div>
-        {% if request.user.is_hod or request.user.is_class_teacher %}
-        <a href="{% url 'attendance:record_attendance' %}" class="btn btn--primary btn--sm">
+        {% if can_record %}
+        <a href="{% url 'attendance:record_attendance' %}" class="btn btn--outline btn--sm">
             + Record Today's Attendance
         </a>
         {% endif %}
@@ -143,9 +263,10 @@
     {% else %}
     <div style="text-align: center; padding: 36px 16px; color: var(--color-gray-500);">
         <p style="font-size: 1.1rem; margin-bottom: 6px;">No daily attendance logs recorded yet.</p>
-        <p style="font-size: 0.85rem; margin: 0;">Use "Record Daily Attendance" to record student attendance by date.</p>
+        {% if can_record %}
+        <p style="font-size: 0.85rem; margin: 0;">Use "Record Daily Attendance" to log student attendance by date.</p>
+        {% endif %}
     </div>
     {% endif %}
 </div>
 {% endblock %}
-

@@ -109,3 +109,39 @@ class AttendanceReportFilterForm(forms.Form):
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
+
+class AttendanceImportForm(forms.Form):
+    """
+    Form for Class Teachers and HOD to import student attendance records
+    from an uploaded CSV or Excel spreadsheet (.xlsx).
+    """
+
+    file = forms.FileField(
+        label="Attendance Spreadsheet File (.csv or .xlsx)",
+        help_text="Upload a CSV or Excel (.xlsx) file containing student Roll Numbers, Teaching Days, and Present Days.",
+        widget=forms.FileInput(attrs={'class': 'form-input', 'accept': '.csv, .xlsx'}),
+    )
+    default_teaching_days = forms.IntegerField(
+        label="Fallback Teaching Days (Optional)",
+        required=False,
+        initial=100,
+        min_value=1,
+        help_text="Used when a row does not specify its own Teaching Days.",
+        widget=forms.NumberInput(attrs={'class': 'form-input', 'placeholder': 'e.g. 100'}),
+    )
+
+    def clean_file(self):
+        f = self.cleaned_data.get('file')
+        if not f:
+            raise forms.ValidationError("Please select a file to upload.")
+
+        import os
+        ext = os.path.splitext(f.name)[1].lower()
+        if ext not in ['.csv', '.xlsx']:
+            raise forms.ValidationError("Unsupported file format. Please upload a .csv or .xlsx file.")
+
+        if f.size > 10 * 1024 * 1024:
+            raise forms.ValidationError(f"File size ({f.size / (1024*1024):.1f}MB) exceeds the 10MB limit.")
+
+        return f
+

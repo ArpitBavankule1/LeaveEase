@@ -10,8 +10,12 @@ from . import views
 app_name = 'attendance'
 
 urlpatterns = [
-    # Attendance Overview Hub
+    # Attendance Overview Hub (Accessible to Mentor, Class Teacher, HOD)
     path('', views.attendance_overview, name='overview'),
+
+    # Import Attendance Records (Class Teacher & HOD)
+    path('import/', views.import_attendance, name='import_attendance'),
+    path('import/template/', views.download_attendance_template, name='download_template'),
 
     # Record Daily Student Attendance
     path('record/', views.record_attendance, name='record_attendance'),

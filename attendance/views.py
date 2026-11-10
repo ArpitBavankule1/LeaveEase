@@ -5,12 +5,14 @@ Views for the student attendance tracking, teaching days management,
 daily attendance recording, Red List (<75%) generation, and periodic reports.
 """
 
+import csv
 import datetime
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Avg, Count, F, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -19,64 +21,234 @@ from accounts.models import Department, User
 from students.models import StudentProfile
 from .forms import (
     AttendanceAdjustmentForm,
+    AttendanceImportForm,
     AttendanceReportFilterForm,
     TeachingDayForm,
 )
 from .models import AttendanceRecord, DailyAttendance, TeachingDay
+from .utils import parse_attendance_file
 
 
 # ---------------------------------------------------------------------------
-# 1. Attendance Overview Hub
+# 1. Attendance Overview Hub (All Three Faculty Members: Mentor, Class Teacher, HOD)
 # ---------------------------------------------------------------------------
 
 @login_required
+@role_required(User.Role.HOD, User.Role.CLASS_TEACHER, User.Role.MENTOR)
 def attendance_overview(request):
     """
     Main overview hub for the Attendance module.
-    Displays metrics: teaching days, overall department attendance percentage,
-    red list count (<75%), and quick access to management tools.
+    Accessible to all three faculty members: Mentor, Class Teacher, and HOD.
+    Displays metrics: enrolled students, department/class average, red list count (<75%),
+    and full attendance roster with search and section filters.
     """
     user = request.user
-
-    # Scoped department
     staff_profile = getattr(user, 'staff_profile', None)
     dept = staff_profile.department if staff_profile and staff_profile.department else None
 
-    # Base querysets
+    # Base querysets scoped by role
     student_qs = StudentProfile.objects.all()
     if dept:
         student_qs = student_qs.filter(department=dept)
 
-    records = AttendanceRecord.objects.filter(student__in=student_qs).select_related('student__user')
-    total_students = records.count()
+    page_heading = "Department Student Attendance & Teaching Days"
+    if user.role == User.Role.MENTOR:
+        student_qs = student_qs.filter(mentor=user)
+        page_heading = "Mentored Students Attendance Standing"
+    elif user.role == User.Role.CLASS_TEACHER:
+        student_qs = student_qs.filter(class_teacher=user)
+        page_heading = "Class Attendance & Student Roster"
 
-    # Red list (< 75%)
+    # Search & Section Filters
+    section_filter = request.GET.get('section', '').strip()
+    if section_filter:
+        student_qs = student_qs.filter(section=section_filter)
+
+    search_query = request.GET.get('q', '').strip()
+    if search_query:
+        student_qs = student_qs.filter(
+            Q(roll_number__icontains=search_query) |
+            Q(user__first_name__icontains=search_query) |
+            Q(user__last_name__icontains=search_query)
+        )
+
+    records = AttendanceRecord.objects.filter(student__in=student_qs).select_related(
+        'student__user', 'student__department', 'student__mentor', 'student__class_teacher'
+    ).order_by('student__roll_number')
+
+    total_students = records.count()
     all_records = list(records)
     red_list_records = [r for r in all_records if r.is_low_attendance]
     red_list_count = len(red_list_records)
 
-    # Average percentage
     avg_percentage = round(
         sum(r.percentage for r in all_records) / total_students, 1
     ) if total_students > 0 else 0.0
 
-    # Total teaching days declared
     teaching_days_count = TeachingDay.objects.count()
 
     # Recent daily attendance entries
-    recent_entries = DailyAttendance.objects.select_related(
-        'student__user', 'recorded_by'
-    ).order_by('-date', '-created_at')[:10]
+    recent_entries = DailyAttendance.objects.filter(
+        student__in=student_qs
+    ).select_related('student__user', 'recorded_by').order_by('-date', '-created_at')[:10]
+
+    sections = StudentProfile.objects.values_list('section', flat=True).distinct().order_by('section')
 
     context = {
         'total_students': total_students,
         'red_list_count': red_list_count,
         'avg_percentage': avg_percentage,
         'teaching_days_count': teaching_days_count,
+        'records': all_records,
         'recent_entries': recent_entries,
+        'page_heading': page_heading,
+        'section_filter': section_filter,
+        'search_query': search_query,
+        'sections': sections,
+        'can_import': user.role in [User.Role.HOD, User.Role.CLASS_TEACHER],
+        'can_record': user.role in [User.Role.HOD, User.Role.CLASS_TEACHER],
+        'can_manage_teaching': user.role == User.Role.HOD,
         'active_section': 'attendance_overview',
     }
     return render(request, 'attendance/overview.html', context)
+
+
+# ---------------------------------------------------------------------------
+# 1B. Import Attendance Records (Class Teacher & HOD)
+# ---------------------------------------------------------------------------
+
+@login_required
+@role_required(User.Role.HOD, User.Role.CLASS_TEACHER)
+def import_attendance(request):
+    """
+    Interface for Class Teachers and HOD to import student attendance records
+    from an uploaded CSV or Excel spreadsheet (.xlsx).
+    """
+    user = request.user
+    form = AttendanceImportForm(request.POST or None, request.FILES or None)
+
+    imported_records = []
+    skipped_records = []
+    red_list_new = 0
+
+    if request.method == 'POST' and form.is_valid():
+        uploaded_file = form.cleaned_data['file']
+        default_teaching = form.cleaned_data.get('default_teaching_days') or 100
+
+        parsed_rows, parse_errors = parse_attendance_file(
+            uploaded_file, default_teaching_days=default_teaching
+        )
+
+        for err in parse_errors:
+            skipped_records.append({
+                'row_num': '-',
+                'roll': '-',
+                'reason': err,
+            })
+
+        if parsed_rows:
+            with transaction.atomic():
+                for row_data in parsed_rows:
+                    row_num = row_data['row_num']
+                    roll = row_data['roll_number']
+                    teaching_days = row_data['teaching_days']
+                    present_days = row_data['present_days']
+
+                    # Match student by roll number or username
+                    student = StudentProfile.objects.filter(
+                        Q(roll_number__iexact=roll) | Q(user__username__iexact=roll)
+                    ).select_related('user', 'class_teacher', 'mentor', 'department').first()
+
+                    if not student:
+                        skipped_records.append({
+                            'row_num': row_num,
+                            'roll': roll,
+                            'reason': f"No enrolled student found with Roll Number '{roll}'.",
+                        })
+                        continue
+
+                    # If Class Teacher, verify student is in their class or unassigned
+                    if user.role == User.Role.CLASS_TEACHER:
+                        if student.class_teacher and student.class_teacher != user:
+                            teacher_name = student.class_teacher.get_full_name()
+                            skipped_records.append({
+                                'row_num': row_num,
+                                'roll': roll,
+                                'reason': f"Student {roll} is assigned to Class Teacher {teacher_name}.",
+                            })
+                            continue
+                        elif not student.class_teacher:
+                            student.class_teacher = user
+                            student.save(update_fields=['class_teacher'])
+
+                    # Update or create AttendanceRecord
+                    rec, _ = AttendanceRecord.objects.get_or_create(student=student)
+                    rec.teaching_days = teaching_days
+                    rec.present_days = present_days
+                    rec.save()
+
+                    if rec.is_low_attendance:
+                        red_list_new += 1
+
+                    imported_records.append({
+                        'student': student,
+                        'teaching_days': teaching_days,
+                        'present_days': present_days,
+                        'percentage': rec.percentage,
+                        'is_low_attendance': rec.is_low_attendance,
+                        'deficit_days': rec.deficit_days,
+                    })
+
+            if imported_records:
+                messages.success(
+                    request,
+                    f"Successfully imported attendance records for {len(imported_records)} student(s)."
+                )
+            if skipped_records:
+                messages.warning(
+                    request,
+                    f"{len(skipped_records)} row(s) could not be imported. Review the error details below."
+                )
+
+    context = {
+        'form': form,
+        'imported_records': imported_records,
+        'skipped_records': skipped_records,
+        'imported_count': len(imported_records),
+        'skipped_count': len(skipped_records),
+        'red_list_new': red_list_new,
+        'active_section': 'import_attendance',
+    }
+    return render(request, 'attendance/import_attendance.html', context)
+
+
+@login_required
+@role_required(User.Role.HOD, User.Role.CLASS_TEACHER)
+def download_attendance_template(request):
+    """
+    Generates and downloads a sample CSV template pre-populated with
+    the teacher's enrolled student roll numbers and names.
+    """
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="LeaveEase_Attendance_Template.csv"'
+
+    writer = csv.writer(response)
+    writer.writerow(['Roll Number', 'Student Name', 'Section', 'Teaching Days', 'Present Days'])
+
+    if request.user.role == User.Role.CLASS_TEACHER:
+        students = StudentProfile.objects.filter(
+            Q(class_teacher=request.user) | Q(class_teacher__isnull=True)
+        ).select_related('user', 'attendance_record').order_by('roll_number')
+    else:
+        students = StudentProfile.objects.all().select_related('user', 'attendance_record').order_by('roll_number')
+
+    for s in students:
+        rec = getattr(s, 'attendance_record', None)
+        teaching = rec.teaching_days if rec else 100
+        present = rec.present_days if rec else ''
+        writer.writerow([s.roll_number, s.user.get_full_name(), s.section, teaching, present])
+
+    return response
 
 
 # ---------------------------------------------------------------------------
