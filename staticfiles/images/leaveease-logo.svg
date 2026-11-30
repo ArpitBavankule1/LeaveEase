@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 90" width="100%" height="100%">
+  <defs>
+    <linearGradient id="calGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0866C6" />
+      <stop offset="100%" stop-color="#123B70" />
+    </linearGradient>
+    <linearGradient id="checkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#62C950" />
+      <stop offset="100%" stop-color="#55AE45" />
+    </linearGradient>
+    <filter id="calShadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#123B70" flood-opacity="0.15" />
+    </filter>
+  </defs>
+
+  <!-- Calendar Icon Container -->
+  <g transform="translate(10, 10)">
+    <!-- Calendar Body -->
+    <rect x="0" y="8" width="68" height="62" rx="12" fill="#FFFFFF" stroke="#0866C6" stroke-width="3" filter="url(#calShadow)" />
+    <!-- Calendar Top Bar -->
+    <path d="M 0 20 C 0 14.477 4.477 10 10 10 L 58 10 C 63.523 10 68 14.477 68 20 L 68 25 L 0 25 Z" fill="url(#calGrad)" />
+    <!-- Calendar Binder Rings -->
+    <rect x="14" y="2" width="6" height="12" rx="3" fill="#123B70" />
+    <rect x="48" y="2" width="6" height="12" rx="3" fill="#123B70" />
+    
+    <!-- Calendar Grid / Clock Dots -->
+    <circle cx="18" cy="35" r="2.5" fill="#C5D7ED" />
+    <circle cx="34" cy="35" r="2.5" fill="#C5D7ED" />
+    <circle cx="50" cy="35" r="2.5" fill="#C5D7ED" />
+    <circle cx="18" cy="47" r="2.5" fill="#C5D7ED" />
+    
+    <!-- Circular Approval Checkmark Badge on Calendar -->
+    <circle cx="44" cy="48" r="18" fill="url(#checkGrad)" stroke="#FFFFFF" stroke-width="2.5" />
+    <!-- Checkmark Path -->
+    <path d="M 36 48 L 41 53 L 52 42" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- LeaveEase Brand Typography -->
+  <g transform="translate(94, 12)">
+    <!-- Main Wordmark -->
+    <text x="0" y="40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="-0.5">
+      <tspan fill="#123B70">Leave</tspan><tspan fill="#55AE45">Ease</tspan>
+    </text>
+
+    <!-- Project Subtitle -->
+    <text x="2" y="58" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#25344A" letter-spacing="0.3">
+      College Leave Management System
+    </text>
+
+    <!-- Institutional Attribution -->
+    <text x="2" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0866C6" letter-spacing="0.8">
+      A PROJECT BY ASM INSTITUTION
+    </text>
+  </g>
+</svg>
+

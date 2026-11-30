@@ -21,7 +21,12 @@ def home_view(request):
     Public Home Page for LeaveEase.
     """
     # Contextual target for the 'Apply for Leave' hero action
-    if request.user.is_authenticated and getattr(request.user, 'is_student', False):
+    try:
+        is_student = request.user.is_authenticated and getattr(request.user, 'is_student', False)
+    except Exception:
+        is_student = False
+
+    if is_student:
         apply_url = '/students/apply/'
     else:
         apply_url = '/accounts/login/?next=/students/apply/'

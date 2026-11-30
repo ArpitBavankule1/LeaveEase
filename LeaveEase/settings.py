@@ -143,6 +143,14 @@ if _DATABASE_URL:
     DATABASES['default']['HOST'] = _db_url.hostname or 'localhost'
     if _db_url.port:
         DATABASES['default']['PORT'] = str(_db_url.port)
+elif os.environ.get('VERCEL') == '1' and os.environ.get('DB_HOST', 'localhost') in ('localhost', '127.0.0.1'):
+    # Resilient fallback for serverless preview when remote MySQL host is not configured
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': '/tmp/db.sqlite3',
+        }
+    }
 
 # ---------------------------------------------------------------------------
 # Custom User Model
@@ -200,6 +208,10 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# WhiteNoise configuration
+WHITENOISE_USE_FINDERS = True
+WHITENOISE_MANIFEST_STRICT = False
+
 # Serve compressed static files with WhiteNoise in production if available
 try:
     import whitenoise  # noqa: F401
@@ -208,7 +220,7 @@ try:
             "BACKEND": "django.core.files.storage.FileSystemStorage",
         },
         "staticfiles": {
-            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
 except ImportError:
