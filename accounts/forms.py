@@ -23,41 +23,306 @@ from staff.models import StaffProfile
 
 
 # ---------------------------------------------------------------------------
-# Login
+# Registration Request (Step 1: Email OTP Registration)
+# ---------------------------------------------------------------------------
+
+class RegistrationRequestForm(forms.Form):
+    """
+    Step 1: Public Registration Form.
+    Accepts College Email Address and validates institutional authorization.
+    """
+
+    email = forms.EmailField(
+        label='College Email Address',
+        max_length=254,
+        widget=forms.EmailInput(attrs={
+            'placeholder': 'Enter your official college email (e.g. name@asmedu.org)',
+            'autofocus': True,
+        }),
+    )
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        from accounts.services.roster_service import determine_institutional_eligibility
+
+        # Check if already registered with a completed password
+        existing = User.objects.filter(email__iexact=email, is_active=True).first()
+        if existing and getattr(existing, 'is_password_set', True):
+            raise forms.ValidationError(
+                'An account with this email is already registered. Please log in or reset your password.'
+            )
+
+        # Check institutional authorization
+        is_eligible, role_or_reason, meta = determine_institutional_eligibility(email)
+        if not is_eligible:
+            raise forms.ValidationError(role_or_reason)
+
+        self.cleaned_data['resolved_role'] = role_or_reason
+        self.cleaned_data['resolved_meta'] = meta
+        return email
+
+
+# ---------------------------------------------------------------------------
+# Login (Permanent Password & Single-Use OTP First Login)
 # ---------------------------------------------------------------------------
 
 class LoginForm(forms.Form):
-    """Simple username + password login form."""
+    """
+    Unified Login Form supporting:
+    1. Normal permanent password login (Username or College Email + Password).
+    2. First-time or verification OTP login (College Email or Username + 6-digit OTP).
+    """
 
     username = forms.CharField(
+        label='Username / College Email Address',
         max_length=150,
         widget=forms.TextInput(attrs={
-            'placeholder': 'Username',
+            'placeholder': 'Username or College Email',
             'autofocus': True,
         }),
     )
     password = forms.CharField(
+        label='Password / OTP',
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'Password',
+            'placeholder': 'Password or 6-digit OTP',
         }),
     )
 
     def clean(self):
         cleaned = super().clean()
-        username = cleaned.get('username')
-        password = cleaned.get('password')
-        if username and password:
-            user = authenticate(username=username, password=password)
-            if user is None:
-                # Check if user exists and password is correct, but account is deactivated
-                existing_user = User.objects.filter(username=username).first()
-                if existing_user and existing_user.check_password(password) and not existing_user.is_active:
-                    raise forms.ValidationError('This account is inactive.')
-                raise forms.ValidationError('Invalid username or password.')
+        identifier = (cleaned.get('username') or '').strip()
+        secret = (cleaned.get('password') or '').strip()
+
+        if not identifier or not secret:
+            return cleaned
+
+        # 1. Try standard permanent password authentication (by username or email)
+        user = authenticate(username=identifier, password=secret)
+        if user is None and '@' in identifier:
+            existing = User.objects.filter(email__iexact=identifier).first()
+            if existing:
+                user = authenticate(username=existing.username, password=secret)
+
+        if user is not None:
             if not user.is_active:
                 raise forms.ValidationError('This account is inactive.')
             cleaned['user'] = user
+            cleaned['auth_type'] = 'PASSWORD'
+            cleaned['requires_password_update'] = not getattr(user, 'is_password_set', True)
+            return cleaned
+
+        # Check if user exists and password is correct, but account is deactivated
+        existing_user = User.objects.filter(username=identifier).first() or User.objects.filter(email__iexact=identifier).first()
+        if existing_user and existing_user.check_password(secret) and not existing_user.is_active:
+            raise forms.ValidationError('This account is inactive.')
+
+        # 2. Check if this is an OTP authentication attempt
+        target_email = identifier.lower()
+        if '@' not in target_email:
+            existing_user = User.objects.filter(username__iexact=identifier).first()
+            if existing_user and existing_user.email:
+                target_email = existing_user.email.lower()
+
+        from accounts.services.otp_service import verify_otp
+        from accounts.services.roster_service import provision_institutional_user
+
+        is_valid_otp, otp_msg, otp_record = verify_otp(target_email, secret)
+        if is_valid_otp:
+            # Retrieve or provision the institutional user account
+            user_to_login = User.objects.filter(email__iexact=target_email).first()
+            if not user_to_login:
+                user_to_login = provision_institutional_user(target_email)
+
+            if not user_to_login.is_active:
+                raise forms.ValidationError('This account is inactive. Please contact the administrator.')
+
+            cleaned['user'] = user_to_login
+            cleaned['auth_type'] = 'OTP'
+            cleaned['otp_record'] = otp_record
+            cleaned['requires_password_update'] = True
+            return cleaned
+
+        # 3. If OTP verification failed with a specific attempt warning or expiration notice
+        if any(keyword in otp_msg.lower() for keyword in ['attempt', 'expired', 'invalidated']):
+            raise forms.ValidationError(otp_msg)
+
+        # 4. Fallback safe error
+        raise forms.ValidationError('Invalid username/email or password/OTP.')
+
+
+# ---------------------------------------------------------------------------
+# Update Password (Step 4: Mandatory Permanent Password Setup)
+# ---------------------------------------------------------------------------
+
+class UpdatePasswordForm(forms.Form):
+    """
+    Mandatory Password Setup Form.
+    Enforces minimum 8 characters, combination of uppercase, lowercase, numbers,
+    special characters, and Django password validators.
+    """
+
+    new_password = forms.CharField(
+        label='New Password',
+        widget=forms.PasswordInput(attrs={
+            'placeholder': 'Enter new password (min. 8 characters)',
+            'autofocus': True,
+        }),
+    )
+    confirm_password = forms.CharField(
+        label='Confirm New Password',
+        widget=forms.PasswordInput(attrs={
+            'placeholder': 'Confirm your new password',
+        }),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean(self):
+        import re
+        cleaned = super().clean()
+        pw = cleaned.get('new_password')
+        cpw = cleaned.get('confirm_password')
+
+        if pw and cpw:
+            if pw != cpw:
+                self.add_error('confirm_password', 'Passwords do not match.')
+
+            if len(pw) < 8:
+                self.add_error('new_password', 'Password must be at least 8 characters long.')
+            elif not re.search(r'[A-Z]', pw):
+                self.add_error('new_password', 'Password must contain at least one uppercase letter (A-Z).')
+            elif not re.search(r'[a-z]', pw):
+                self.add_error('new_password', 'Password must contain at least one lowercase letter (a-z).')
+            elif not re.search(r'[0-9]', pw):
+                self.add_error('new_password', 'Password must contain at least one digit (0-9).')
+            elif not re.search(r'[^A-Za-z0-9]', pw):
+                self.add_error('new_password', 'Password must contain at least one special character.')
+
+            # Run Django built-in validators (common passwords, user attribute similarity, etc.)
+            if self.user:
+                try:
+                    validate_password(pw, user=self.user)
+                except forms.ValidationError as e:
+                    self.add_error('new_password', e)
+
         return cleaned
+
+    def save(self):
+        if not self.user:
+            raise ValueError('User must be provided to save updated password.')
+        pw = self.cleaned_data['new_password']
+        self.user.set_password(pw)
+        self.user.is_password_set = True
+        self.user.save()
+        return self.user
+
+
+# ---------------------------------------------------------------------------
+# Forgot Password & Reset Password Workflow
+# ---------------------------------------------------------------------------
+
+class ForgotPasswordForm(forms.Form):
+    """
+    Step 1 of Forgot Password: User enters college email to receive an OTP.
+    """
+
+    email = forms.EmailField(
+        label='College Email Address',
+        widget=forms.EmailInput(attrs={
+            'placeholder': 'Enter your registered college email',
+            'autofocus': True,
+        }),
+    )
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if not User.objects.filter(email__iexact=email, is_active=True).exists():
+            raise forms.ValidationError('No active account found with this email address.')
+        return email
+
+
+class ResetPasswordForm(forms.Form):
+    """
+    Step 2 of Forgot Password: User inputs OTP and sets new password.
+    """
+
+    email = forms.EmailField(widget=forms.HiddenInput())
+    otp = forms.CharField(
+        label='6-Digit Verification Code (OTP)',
+        max_length=6,
+        min_length=6,
+        widget=forms.TextInput(attrs={
+            'placeholder': 'Enter 6-digit OTP',
+            'autofocus': True,
+            'maxlength': '6',
+        }),
+    )
+    new_password = forms.CharField(
+        label='New Password',
+        widget=forms.PasswordInput(attrs={
+            'placeholder': 'Enter new password (min. 8 characters)',
+        }),
+    )
+    confirm_password = forms.CharField(
+        label='Confirm New Password',
+        widget=forms.PasswordInput(attrs={
+            'placeholder': 'Confirm your new password',
+        }),
+    )
+
+    def clean(self):
+        import re
+        from accounts.services.otp_service import verify_otp
+        from accounts.models import EmailOTP
+
+        cleaned = super().clean()
+        email = cleaned.get('email', '').strip().lower()
+        otp = cleaned.get('otp', '').strip()
+        pw = cleaned.get('new_password')
+        cpw = cleaned.get('confirm_password')
+
+        if email and otp:
+            is_valid, msg, _ = verify_otp(email, otp, purpose=EmailOTP.Purpose.PASSWORD_RESET)
+            if not is_valid:
+                self.add_error('otp', msg)
+
+        if pw and cpw:
+            if pw != cpw:
+                self.add_error('confirm_password', 'Passwords do not match.')
+
+            if len(pw) < 8:
+                self.add_error('new_password', 'Password must be at least 8 characters long.')
+            elif not re.search(r'[A-Z]', pw):
+                self.add_error('new_password', 'Password must contain at least one uppercase letter (A-Z).')
+            elif not re.search(r'[a-z]', pw):
+                self.add_error('new_password', 'Password must contain at least one lowercase letter (a-z).')
+            elif not re.search(r'[0-9]', pw):
+                self.add_error('new_password', 'Password must contain at least one digit (0-9).')
+            elif not re.search(r'[^A-Za-z0-9]', pw):
+                self.add_error('new_password', 'Password must contain at least one special character.')
+
+            user = User.objects.filter(email__iexact=email).first()
+            if user:
+                try:
+                    validate_password(pw, user=user)
+                except forms.ValidationError as e:
+                    self.add_error('new_password', e)
+
+        return cleaned
+
+    def save(self):
+        email = self.cleaned_data['email'].strip().lower()
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            raise ValueError('User matching email does not exist.')
+        pw = self.cleaned_data['new_password']
+        user.set_password(pw)
+        user.is_password_set = True
+        user.save()
+        return user
+
 
 
 # ---------------------------------------------------------------------------

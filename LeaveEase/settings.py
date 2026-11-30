@@ -34,7 +34,24 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        'ALLOWED_HOSTS',
+        'localhost,127.0.0.1,.vercel.app'
+    ).split(',')
+    if host.strip()
+]
+
+# CSRF trusted origins for HTTPS deployments (e.g. Vercel)
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        'CSRF_TRUSTED_ORIGINS',
+        'https://*.vercel.app'
+    ).split(',')
+    if origin.strip()
+]
 
 # ---------------------------------------------------------------------------
 # Application definition
@@ -65,8 +82,16 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'accounts.middleware.MandatoryPasswordUpdateMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# Enable WhiteNoise for static files serving in production if installed
+try:
+    import whitenoise  # noqa: F401
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+except ImportError:
+    pass
 
 ROOT_URLCONF = 'LeaveEase.urls'
 
@@ -106,6 +131,19 @@ DATABASES = {
         },
     }
 }
+
+# Support remote DATABASE_URL (PlanetScale, Railway, Aiven, etc.)
+_DATABASE_URL = os.environ.get('DATABASE_URL')
+if _DATABASE_URL:
+    from urllib.parse import urlparse
+    _db_url = urlparse(_DATABASE_URL)
+    DATABASES['default']['ENGINE'] = 'django.db.backends.mysql'
+    DATABASES['default']['NAME'] = _db_url.path.lstrip('/')
+    DATABASES['default']['USER'] = _db_url.username or ''
+    DATABASES['default']['PASSWORD'] = _db_url.password or ''
+    DATABASES['default']['HOST'] = _db_url.hostname or 'localhost'
+    if _db_url.port:
+        DATABASES['default']['PORT'] = str(_db_url.port)
 
 # ---------------------------------------------------------------------------
 # Custom User Model
@@ -162,6 +200,20 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Serve compressed static files with WhiteNoise in production if available
+try:
+    import whitenoise  # noqa: F401
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
+    }
+except ImportError:
+    pass
 
 # ---------------------------------------------------------------------------
 # Media files (User uploads — leave documents)

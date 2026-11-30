@@ -32,3 +32,4 @@ class Migration(migrations.Migration):
     operations = [
         migrations.RunPython(populate_missing_attendance_records, reverse_code=noop),
     ]
+

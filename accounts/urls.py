@@ -13,12 +13,17 @@ from . import views
 app_name = 'accounts'
 
 urlpatterns = [
-    # Authentication
+    # Authentication & OTP Workflow
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
+    path('register/', views.register_view, name='register'),
+    path('resend-otp/', views.resend_otp_view, name='resend_otp'),
+    path('update-password/', views.update_password_view, name='update_password'),
+    path('forgot-password/', views.forgot_password_view, name='forgot_password'),
+    path('reset-password/', views.reset_password_view, name='reset_password'),
 
-    # Registration
-    path('register/', views.register_student, name='register_student'),
+    # Backward compatibility registration endpoints
+    path('register/student/', views.register_student, name='register_student'),
     path('register/staff/', views.register_staff, name='register_staff'),
 
     # Dashboards (Role-based & dedicated endpoints)

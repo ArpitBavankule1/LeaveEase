@@ -22,7 +22,7 @@
                 </a>
             </h1>
             <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
-                Student Leave &amp; Attendance Management System
+                College Leave &amp; Attendance Management System
             </p>
         </div>
 
@@ -42,44 +42,76 @@
         </ul>
         {% endif %}
 
-        <form method="post">
+        <form method="post" action="{% url 'accounts:login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
             {% csrf_token %}
 
-            <div class="form-group">
-                <label for="id_username">Username</label>
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="id_username" style="font-weight: 600; font-size: 0.9rem; color: var(--color-gray-800); display: block; margin-bottom: 6px;">
+                    Username / College Email Address
+                </label>
                 {{ form.username }}
                 {% if form.username.errors %}
-                <ul class="errorlist">
+                <ul class="errorlist" style="margin-top: 6px;">
                     {% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}
                 </ul>
                 {% endif %}
             </div>
 
-            <div class="form-group">
-                <label for="id_password">Password</label>
+            <div class="form-group" style="margin-bottom: 18px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <label for="id_password" style="font-weight: 600; font-size: 0.9rem; color: var(--color-gray-800); margin-bottom: 0;">
+                        Password / OTP
+                    </label>
+                    <a href="{% url 'accounts:forgot_password' %}" style="font-size: 0.82rem; color: #0072bc; font-weight: 600; text-decoration: none;">
+                        Forgot Password?
+                    </a>
+                </div>
                 {{ form.password }}
                 {% if form.password.errors %}
-                <ul class="errorlist">
+                <ul class="errorlist" style="margin-top: 6px;">
                     {% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}
                 </ul>
                 {% endif %}
+                <span style="font-size: 0.78rem; color: var(--color-gray-500); display: block; margin-top: 4px;">
+                    Enter your permanent password, or the 6-digit OTP code sent to your email.
+                </span>
             </div>
 
-            <button type="submit" class="btn btn--primary btn--block">Login</button>
+            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer;">
+                Login
+            </button>
         </form>
 
-        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
-            <p style="font-size: 0.9rem; color: var(--color-gray-700); margin-bottom: 12px; font-weight: 500;">
-                Don't have an account? Select registration:
+        <!-- Resend OTP Action -->
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; margin-top: 18px; text-align: center;">
+            <p style="margin: 0 0 6px 0; font-size: 0.82rem; color: #475569;">
+                Waiting for an OTP or code expired?
             </p>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <a href="{% url 'accounts:register_student' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
-                    &#127891; Student Registration
+            <form method="post" action="{% url 'accounts:resend_otp' %}" style="display: inline-block;">
+                {% csrf_token %}
+                <input type="hidden" name="email" value="{{ prefill_email|default:'' }}">
+                <button type="submit" style="background: none; border: none; padding: 0; color: #0072bc; font-weight: 600; font-size: 0.84rem; cursor: pointer; text-decoration: underline;">
+                    &#8635; Resend Verification Code (60s cooldown)
+                </button>
+            </form>
+        </div>
+
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
+            <p style="font-size: 0.88rem; color: var(--color-gray-700); margin-bottom: 12px; font-weight: 500;">
+                New to LeaveEase? Create your account:
+            </p>
+            <a href="{% url 'accounts:register' %}" class="btn btn--primary btn--block" style="display: block; text-align: center; padding: 10px; font-size: 0.88rem; font-weight: 600; text-decoration: none; margin-bottom: 10px;">
+                &#127891; Register with College Email (OTP)
+            </a>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <a href="{% url 'accounts:register_student' %}" class="btn btn--outline" style="text-align: center; padding: 8px; font-size: 0.82rem; font-weight: 600;">
+                    Student Registration
                 </a>
-                <a href="{% url 'accounts:register_staff' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
-                    &#128188; Staff Registration
+                <a href="{% url 'accounts:register_staff' %}" class="btn btn--outline" style="text-align: center; padding: 8px; font-size: 0.82rem; font-weight: 600;">
+                    Staff Registration
                 </a>
             </div>
+
             <div style="margin-top: 16px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
                 <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
                     <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
@@ -89,4 +121,3 @@
     </div>
 </div>
 {% endblock %}
-

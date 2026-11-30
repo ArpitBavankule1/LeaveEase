@@ -372,7 +372,7 @@ class AuthenticationAndRoleTests(TestCase):
 
     def test_student_registration_form_initial_and_choices(self):
         """Student registration form pre-selects MCA, provides Section choices and faculty rosters."""
-        response = self.client.get('/accounts/register/')
+        response = self.client.get('/accounts/register/student/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Master of Computer Applications (MCA)')
         self.assertContains(response, 'selected>Master of Computer Applications (MCA)</option>')
