@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verify Email OTP – LeaveEase | ASM Group of Institutes{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card">
+        <!-- ASM Official Logo & LeaveEase Branding -->
+        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
+                <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 90px; width: auto; object-fit: contain;">
+                </a>
+            </div>
+            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
+                Audyogik Shikshan Mandal (ASM Group)
+            </div>
+            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.85rem; letter-spacing: -0.5px;">
+                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
+                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
+                </a>
+            </h1>
+            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
+                Step 2: Email Verification
+            </p>
+        </div>
+
+        <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 14px; margin-bottom: 20px; text-align: center;">
+            <div style="font-size: 1.5rem; margin-bottom: 6px;">&#9993;</div>
+            <p style="margin: 0 0 6px 0; font-size: 0.88rem; color: #1e3a8a; font-weight: 600;">
+                Verification code dispatched to:
+            </p>
+            <p style="margin: 0; font-size: 0.95rem; color: #0072bc; font-weight: 700; word-break: break-all;">
+                {{ email }}
+            </p>
+            <p style="margin: 8px 0 0 0; font-size: 0.78rem; color: #64748b;">
+                Valid for 5 minutes &bull; Single-use only
+            </p>
+        </div>
+
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" action="{% url 'accounts:verify_otp' %}">
+            {% csrf_token %}
+
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label for="id_otp" style="font-weight: 600; font-size: 0.9rem; color: var(--color-gray-800); display: block; margin-bottom: 8px; text-align: center;">
+                    Enter 6-Digit Verification Code
+                </label>
+                {{ form.otp }}
+                {% if form.otp.errors %}
+                <ul class="errorlist" style="margin-top: 6px; text-align: center;">
+                    {% for error in form.otp.errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer;">
+                Verify Code &amp; Continue &rarr;
+            </button>
+        </form>
+
+        <!-- Resend OTP Action -->
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; margin-top: 20px; text-align: center;">
+            <p style="margin: 0 0 6px 0; font-size: 0.82rem; color: #475569;">
+                Didn't receive the email or code expired?
+            </p>
+            <form method="post" action="{% url 'accounts:resend_otp' %}" style="display: inline-block;">
+                {% csrf_token %}
+                <input type="hidden" name="email" value="{{ email }}">
+                <button type="submit" style="background: none; border: none; padding: 0; color: #0072bc; font-weight: 600; font-size: 0.84rem; cursor: pointer; text-decoration: underline;">
+                    &#8635; Resend Verification Code (60s cooldown)
+                </button>
+            </form>
+        </div>
+
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
+            <p style="font-size: 0.88rem; color: var(--color-gray-700); margin-bottom: 10px;">
+                Entered wrong email address?
+            </p>
+            <a href="{% url 'accounts:register' %}" class="btn btn--outline btn--block" style="display: block; text-align: center; padding: 10px; font-size: 0.88rem; font-weight: 600; text-decoration: none;">
+                &larr; Change College Email Address
+            </a>
+
+            <div style="margin-top: 16px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
+                <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
+                    <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

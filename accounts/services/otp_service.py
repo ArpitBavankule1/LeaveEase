@@ -189,6 +189,10 @@ def verify_otp(
     otp_record = query.order_by("-created_at").first()
 
     if not otp_record:
+        # Check if this OTP was already consumed
+        recently_used = EmailOTP.objects.filter(email=normalized, is_used=True).order_by("-used_at").first()
+        if recently_used and check_password(raw_otp, recently_used.otp_hash):
+            return False, "This verification code has already been used. Please request a new code.", None
         return False, "Invalid or expired OTP. Please request a new verification code.", None
 
     # Check if attempts exceeded

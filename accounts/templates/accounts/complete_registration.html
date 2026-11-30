@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Complete Registration – LeaveEase | ASM Group of Institutes{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card" style="max-width: 620px;">
+        <!-- ASM Official Logo & LeaveEase Branding -->
+        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
+                <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 90px; width: auto; object-fit: contain;">
+                </a>
+            </div>
+            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
+                Audyogik Shikshan Mandal (ASM Group)
+            </div>
+            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.85rem; letter-spacing: -0.5px;">
+                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
+                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
+                </a>
+            </h1>
+            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
+                Step 3: Complete {{ role_label }} Account Setup
+            </p>
+        </div>
+
+        <!-- Verified Email Badge -->
+        <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 12px 16px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+                <span style="font-size: 0.78rem; text-transform: uppercase; font-weight: 700; color: #166534; display: block;">
+                    Verified College Email
+                </span>
+                <span style="font-size: 0.95rem; font-weight: 600; color: #15803d;">
+                    {{ email }}
+                </span>
+            </div>
+            <span style="background-color: #dcfce7; color: #15803d; font-size: 0.82rem; font-weight: 700; padding: 4px 10px; border-radius: 9999px; border: 1px solid #86efac;">
+                &#10004; Verified
+            </span>
+        </div>
+
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" action="{% url 'accounts:complete_registration' %}">
+            {% csrf_token %}
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="id_first_name">First Name</label>
+                    {{ form.first_name }}
+                    {% if form.first_name.errors %}
+                    <ul class="errorlist">{% for error in form.first_name.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="id_last_name">Last Name</label>
+                    {{ form.last_name }}
+                    {% if form.last_name.errors %}
+                    <ul class="errorlist">{% for error in form.last_name.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label for="id_username">Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                <ul class="errorlist">{% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                {% endif %}
+                <span style="font-size: 0.78rem; color: var(--color-gray-500); display: block; margin-top: 4px;">
+                    Choose a unique username you will use to log in.
+                </span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="id_password">Create Password</label>
+                    {{ form.password }}
+                    {% if form.password.errors %}
+                    <ul class="errorlist">{% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="id_confirm_password">Confirm Password</label>
+                    {{ form.confirm_password }}
+                    {% if form.confirm_password.errors %}
+                    <ul class="errorlist">{% for error in form.confirm_password.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if role_label == 'Student' %}
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-bottom: 20px;">
+                <h4 style="margin: 0 0 12px 0; font-size: 0.9rem; color: #1e293b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                    Academic Details
+                </h4>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="id_department">Department</label>
+                    {{ form.department }}
+                    {% if form.department.errors %}
+                    <ul class="errorlist">{% for error in form.department.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_batch">Batch</label>
+                        {{ form.batch }}
+                        {% if form.batch.errors %}
+                        <ul class="errorlist">{% for error in form.batch.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_section">Section</label>
+                        {{ form.section }}
+                        {% if form.section.errors %}
+                        <ul class="errorlist">{% for error in form.section.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_roll_number">Roll Number</label>
+                        {{ form.roll_number }}
+                        {% if form.roll_number.errors %}
+                        <ul class="errorlist">{% for error in form.roll_number.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="id_whatsapp_number">WhatsApp Number</label>
+                    {{ form.whatsapp_number }}
+                    {% if form.whatsapp_number.errors %}
+                    <ul class="errorlist">{% for error in form.whatsapp_number.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 0;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_mentor">Assigned Mentor</label>
+                        {{ form.mentor }}
+                        {% if form.mentor.errors %}
+                        <ul class="errorlist">{% for error in form.mentor.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_class_teacher">Class Teacher</label>
+                        {{ form.class_teacher }}
+                        {% if form.class_teacher.errors %}
+                        <ul class="errorlist">{% for error in form.class_teacher.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <!-- Faculty / Staff fields -->
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-bottom: 20px;">
+                <h4 style="margin: 0 0 12px 0; font-size: 0.9rem; color: #1e293b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                    Faculty Designation &amp; Department
+                </h4>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="id_designation">Designation</label>
+                    {{ form.designation }}
+                    {% if form.designation.errors %}
+                    <ul class="errorlist">{% for error in form.designation.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_department">Department</label>
+                        {{ form.department }}
+                        {% if form.department.errors %}
+                        <ul class="errorlist">{% for error in form.department.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_staff_id">Staff ID</label>
+                        {{ form.staff_id }}
+                        {% if form.staff_id.errors %}
+                        <ul class="errorlist">{% for error in form.staff_id.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer;">
+                Complete Registration &amp; Log In &rarr;
+            </button>
+        </form>
+
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
+            <p style="font-size: 0.88rem; color: var(--color-gray-700); margin-bottom: 10px;">
+                Already have an active account?
+            </p>
+            <a href="{% url 'accounts:login' %}" class="btn btn--outline btn--block" style="display: block; text-align: center; padding: 10px; font-size: 0.88rem; font-weight: 600; text-decoration: none;">
+                Sign In to LeaveEase
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

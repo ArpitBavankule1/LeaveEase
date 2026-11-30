@@ -63,18 +63,18 @@ class RegistrationRequestForm(forms.Form):
 
 
 # ---------------------------------------------------------------------------
-# Login (Permanent Password & Single-Use OTP First Login)
+# Login (Standard Username / College Email + Permanent Password)
 # ---------------------------------------------------------------------------
 
 class LoginForm(forms.Form):
     """
-    Unified Login Form supporting:
-    1. Normal permanent password login (Username or College Email + Password).
-    2. First-time or verification OTP login (College Email or Username + 6-digit OTP).
+    Standard Login Form:
+    Authenticates with Username or College Email + Password.
+    Login flow remains standard; OTP is reserved exclusively for Registration.
     """
 
     username = forms.CharField(
-        label='Username / College Email Address',
+        label='Username',
         max_length=150,
         widget=forms.TextInput(attrs={
             'placeholder': 'Username or College Email',
@@ -82,9 +82,9 @@ class LoginForm(forms.Form):
         }),
     )
     password = forms.CharField(
-        label='Password / OTP',
+        label='Password',
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'Password or 6-digit OTP',
+            'placeholder': 'Password',
         }),
     )
 
@@ -96,58 +96,72 @@ class LoginForm(forms.Form):
         if not identifier or not secret:
             return cleaned
 
-        # 1. Try standard permanent password authentication (by username or email)
+        # Authenticate by username or email
         user = authenticate(username=identifier, password=secret)
         if user is None and '@' in identifier:
             existing = User.objects.filter(email__iexact=identifier).first()
             if existing:
                 user = authenticate(username=existing.username, password=secret)
 
-        if user is not None:
-            if not user.is_active:
+        if user is None:
+            # Check if user exists and password is correct, but account is deactivated
+            existing_user = (
+                User.objects.filter(username__iexact=identifier).first()
+                or User.objects.filter(email__iexact=identifier).first()
+            )
+            if existing_user and existing_user.check_password(secret) and not existing_user.is_active:
                 raise forms.ValidationError('This account is inactive.')
-            cleaned['user'] = user
-            cleaned['auth_type'] = 'PASSWORD'
-            cleaned['requires_password_update'] = not getattr(user, 'is_password_set', True)
-            return cleaned
+            raise forms.ValidationError('Invalid username or password.')
 
-        # Check if user exists and password is correct, but account is deactivated
-        existing_user = User.objects.filter(username=identifier).first() or User.objects.filter(email__iexact=identifier).first()
-        if existing_user and existing_user.check_password(secret) and not existing_user.is_active:
+        if not user.is_active:
             raise forms.ValidationError('This account is inactive.')
 
-        # 2. Check if this is an OTP authentication attempt
-        target_email = identifier.lower()
-        if '@' not in target_email:
-            existing_user = User.objects.filter(username__iexact=identifier).first()
-            if existing_user and existing_user.email:
-                target_email = existing_user.email.lower()
+        cleaned['user'] = user
+        return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Verify OTP Form (Step 2 of Registration)
+# ---------------------------------------------------------------------------
+
+class VerifyOTPForm(forms.Form):
+    """
+    Step 2: OTP Verification Form for Registration.
+    """
+
+    otp = forms.CharField(
+        label='Verification Code (OTP)',
+        max_length=6,
+        min_length=6,
+        widget=forms.TextInput(attrs={
+            'placeholder': '6-digit OTP',
+            'maxlength': '6',
+            'autocomplete': 'one-time-code',
+            'autofocus': True,
+            'style': 'letter-spacing: 6px; font-weight: 700; font-size: 1.3rem; text-align: center;',
+        }),
+    )
+
+    def __init__(self, *args, email=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.email = email
+
+    def clean_otp(self):
+        otp = self.cleaned_data['otp'].strip()
+        if not self.email:
+            raise forms.ValidationError('Session expired. Please start registration again.')
 
         from accounts.services.otp_service import verify_otp
-        from accounts.services.roster_service import provision_institutional_user
+        from accounts.models import EmailOTP
 
-        is_valid_otp, otp_msg, otp_record = verify_otp(target_email, secret)
-        if is_valid_otp:
-            # Retrieve or provision the institutional user account
-            user_to_login = User.objects.filter(email__iexact=target_email).first()
-            if not user_to_login:
-                user_to_login = provision_institutional_user(target_email)
+        is_valid, msg, otp_record = verify_otp(
+            self.email, otp, purpose=EmailOTP.Purpose.REGISTRATION
+        )
+        if not is_valid:
+            raise forms.ValidationError(msg)
 
-            if not user_to_login.is_active:
-                raise forms.ValidationError('This account is inactive. Please contact the administrator.')
-
-            cleaned['user'] = user_to_login
-            cleaned['auth_type'] = 'OTP'
-            cleaned['otp_record'] = otp_record
-            cleaned['requires_password_update'] = True
-            return cleaned
-
-        # 3. If OTP verification failed with a specific attempt warning or expiration notice
-        if any(keyword in otp_msg.lower() for keyword in ['attempt', 'expired', 'invalidated']):
-            raise forms.ValidationError(otp_msg)
-
-        # 4. Fallback safe error
-        raise forms.ValidationError('Invalid username/email or password/OTP.')
+        self.cleaned_data['otp_record'] = otp_record
+        return otp
 
 
 # ---------------------------------------------------------------------------

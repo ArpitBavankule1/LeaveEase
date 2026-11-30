@@ -13,18 +13,24 @@ from . import views
 app_name = 'accounts'
 
 urlpatterns = [
-    # Authentication & OTP Workflow
+    # Standard Authentication (Login remains standard username + password)
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
+
+    # Email OTP Registration Workflow (Brevo Transactional Email)
     path('register/', views.register_view, name='register'),
-    path('resend-otp/', views.resend_otp_view, name='resend_otp'),
+    path('register/verify-otp/', views.verify_otp_view, name='verify_otp'),
+    path('register/complete/', views.complete_registration_view, name='complete_registration'),
+    path('register/resend-otp/', views.resend_otp_view, name='resend_otp'),
+
+    # Registration shortcut links
+    path('register/student/', views.register_student, name='register_student'),
+    path('register/staff/', views.register_staff, name='register_staff'),
+
+    # Password Management
     path('update-password/', views.update_password_view, name='update_password'),
     path('forgot-password/', views.forgot_password_view, name='forgot_password'),
     path('reset-password/', views.reset_password_view, name='reset_password'),
-
-    # Backward compatibility registration endpoints
-    path('register/student/', views.register_student, name='register_student'),
-    path('register/staff/', views.register_staff, name='register_staff'),
 
     # Dashboards (Role-based & dedicated endpoints)
     path('dashboard/', views.dashboard, name='dashboard'),
