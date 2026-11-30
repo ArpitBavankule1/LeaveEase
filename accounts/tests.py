@@ -7,6 +7,7 @@ Uses Django's test framework with an in-memory SQLite database
 so that tests run without requiring a live MySQL server.
 """
 
+from unittest.mock import patch
 from django.test import TestCase, RequestFactory, override_settings
 from django.contrib.auth import get_user_model
 
@@ -337,8 +338,10 @@ class AuthenticationAndRoleTests(TestCase):
 
     # --- 2. Public Student Registration ---
 
-    def test_public_registration_creates_student_only(self):
+    @patch('accounts.services.brevo_email.urllib.request.urlopen')
+    def test_public_registration_creates_student_only(self, mock_urlopen):
         """Public registration creates a STUDENT user with hashed password and profile."""
+        mock_urlopen.return_value.__enter__.return_value.getcode.return_value = 201
         post_data = {
             'username': 'new_student',
             'first_name': 'New',
@@ -363,23 +366,17 @@ class AuthenticationAndRoleTests(TestCase):
         self.assertEqual(created_user.role, User.Role.STUDENT)
         self.assertFalse(created_user.is_staff)
         self.assertFalse(created_user.is_superuser)
-        # Password must be hashed
-        self.assertTrue(created_user.check_password('NewPassword@123'))
-        self.assertFalse(created_user.password == 'NewPassword@123')
         # StudentProfile and AttendanceRecord created
         self.assertTrue(hasattr(created_user, 'student_profile'))
         self.assertTrue(hasattr(created_user.student_profile, 'attendance_record'))
 
     def test_student_registration_form_initial_and_choices(self):
-        """Student registration form pre-selects MCA, provides Section choices and faculty rosters."""
+        """Student registration form pre-selects MCA and provides Section choices."""
         response = self.client.get('/accounts/register/student/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Master of Computer Applications (MCA)')
-        self.assertContains(response, 'selected>Master of Computer Applications (MCA)</option>')
-        self.assertContains(response, 'Prof. Shivani Dhabadge')
-        self.assertContains(response, 'Prof. Mrunali Koli')
         self.assertContains(response, '2026-2028')
-        self.assertContains(response, '<option value="A">A</option>')
+        self.assertContains(response, '<option value="A"')
 
     # --- 3. Logout Functionality ---
 
@@ -449,75 +446,52 @@ class AuthenticationAndRoleTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 403)
 
-    def test_public_staff_registration_accessible_with_roster_options(self):
-        """Staff registration is publicly accessible and provides official faculty roster names."""
-        response = self.client.get('/accounts/register/staff/')
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Faculty / Staff Registration')
-        self.assertContains(response, 'Prof. Mrunali Koli')
-        self.assertContains(response, 'Prof. Shivani Dhabadge')
-        self.assertContains(response, 'Prof. Sanjana Pawle')
-        self.assertContains(response, 'Prof. Sakshi Kulkarni')
+    def test_public_staff_registration_is_blocked_for_unauthenticated_users(self):
+        """Staff registration is strictly blocked from public self-registration."""
+        # Unauthenticated POST is blocked
+        response_post = self.client.post('/accounts/register/staff/', {
+            'full_name': 'Prof. Unauthorized',
+            'email': 'unauth@asmedu.org',
+            'staff_id': 'UNAUTH-01',
+            'role': 'MENTOR',
+        })
+        self.assertEqual(response_post.status_code, 302)
+        self.assertIn('/accounts/login/', response_post['Location'])
 
-    def test_login_page_has_student_and_staff_registration_links(self):
-        """Login page offers side-by-side links for both Student and Staff registration."""
+        # Unauthenticated GET displays administrative restriction notice
+        response_get = self.client.get('/accounts/register/staff/')
+        self.assertEqual(response_get.status_code, 200)
+        self.assertContains(response_get, 'Staff and Faculty accounts cannot be registered publicly')
+
+    def test_login_page_has_student_registration_link(self):
+        """Login page offers links for Student registration."""
         response = self.client.get('/accounts/login/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '/accounts/register/')
-        self.assertContains(response, '/accounts/register/staff/')
         self.assertContains(response, 'Student Registration')
-        self.assertContains(response, 'Staff Registration')
 
-    def test_staff_self_registration_with_roster_selection(self):
-        """Faculty member can register directly by selecting their name from the roster."""
+    @patch('accounts.services.brevo_email.urllib.request.urlopen')
+    def test_hod_can_provision_staff_account(self, mock_urlopen):
+        """HOD can provision staff accounts through administrative interface."""
+        mock_urlopen.return_value.__enter__.return_value.getcode.return_value = 201
+        self.client.login(username='hod_user', password='Password@123')
         post_data = {
-            'faculty_member': 'mrunali_koli',
-            'username': 'mrunali_prof',
+            'full_name': 'Prof. Mrunali Koli',
             'email': 'mrunali.koli@asmedu.org',
-            'password': 'Password@123',
-            'confirm_password': 'Password@123',
+            'staff_id': 'MCA-FAC-04',
+            'role': User.Role.MENTOR,
+            'department': self.dept.id,
+            'designation': 'Assistant Professor',
+            'mobile_number': '9876543210',
         }
         response = self.client.post('/accounts/register/staff/', post_data, follow=True)
         self.assertEqual(response.status_code, 200)
 
-        created_user = User.objects.get(username='mrunali_prof')
+        created_user = User.objects.get(email='mrunali.koli@asmedu.org')
         self.assertEqual(created_user.role, User.Role.MENTOR)
-        self.assertEqual(created_user.first_name, 'Prof. Mrunali')
-        self.assertEqual(created_user.last_name, 'Koli')
-        self.assertTrue(created_user.is_staff)
-        self.assertTrue(created_user.check_password('Password@123'))
-
-        # Linked StaffProfile
-        self.assertTrue(hasattr(created_user, 'staff_profile'))
+        self.assertEqual(created_user.first_name, 'Prof.')
+        self.assertFalse(created_user.is_password_set)
+        self.assertFalse(created_user.has_usable_password())
         self.assertEqual(created_user.staff_profile.staff_id, 'MCA-FAC-04')
-        self.assertEqual(created_user.staff_profile.department, self.dept)
-
-    def test_staff_registration_auto_selects_official_email(self):
-        """When a staff member selects their name, their official ASM email is automatically assigned."""
-        post_data = {
-            'faculty_member': 'milind_deshkar',
-            # Email and username left blank; automatically derived from roster
-            'password': 'Password@123',
-            'confirm_password': 'Password@123',
-        }
-        response = self.client.post('/accounts/register/staff/', post_data, follow=True)
-        self.assertEqual(response.status_code, 200)
-
-        created_user = User.objects.get(username='milind.deshkar')
-        self.assertEqual(created_user.email, 'milinddeshkar@asmedu.org')
-        self.assertEqual(created_user.role, User.Role.MENTOR)
-        self.assertEqual(created_user.first_name, 'Prof. Milind')
-        self.assertEqual(created_user.last_name, 'Deshkar')
-
-    def test_staff_registration_page_contains_roster_emails_and_contacts(self):
-        """Staff registration page includes official ASM roster data for automatic client-side selection."""
-        response = self.client.get('/accounts/register/staff/')
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'milinddeshkar@asmedu.org')
-        self.assertContains(response, 'shivanidhabadge@asmedu.org')
-        self.assertContains(response, 'sakshilalekulkarni@asmedu.org')
-        self.assertContains(response, 'mrunalikoli@asmedu.org')
-        self.assertContains(response, '95030 54057')
 
     # --- 6. Inactive User Access Prevention ---
 

@@ -14,9 +14,17 @@
                 Overview of Mentors (Stage 1) and Class Teachers (Stage 2) with assigned student counts.
             </p>
         </div>
-        <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
-            {{ total_count }} Faculty Members
-        </span>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <a href="{% url 'staff:hod_create_staff' %}" class="btn btn--primary" style="padding: 8px 16px; font-size: 0.88rem; text-decoration: none;">
+                + Add Faculty Member
+            </a>
+            <a href="{% url 'staff:hod_assign_staff' %}" class="btn btn--outline" style="padding: 8px 16px; font-size: 0.88rem; text-decoration: none;">
+                &#9881; Assign Responsibilities
+            </a>
+            <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
+                {{ total_count }} Faculty Members
+            </span>
+        </div>
     </div>
 
     <!-- Filter Form -->

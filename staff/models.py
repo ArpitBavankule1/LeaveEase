@@ -44,6 +44,21 @@ class StaffProfile(models.Model):
         blank=True,
         help_text='Unique institutional faculty/employee identification number.',
     )
+    mobile_number = models.CharField(
+        max_length=15,
+        blank=True,
+        help_text='Official contact mobile number.',
+    )
+    assigned_division = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text='Assigned class/division for Class Teacher.',
+    )
+    assigned_batch = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text='Assigned batch for Mentor.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

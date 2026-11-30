@@ -38,6 +38,11 @@ def role_required(*allowed_roles):
             if not request.user.is_authenticated:
                 return redirect(f"/accounts/login/?{REDIRECT_FIELD_NAME}={request.path}")
 
+            # Intercept users who need to complete their first-time permanent password setup
+            session = getattr(request, 'session', {})
+            if session.get('requires_password_update') or not getattr(request.user, 'is_password_set', True):
+                return redirect('/accounts/set-password/')
+
             if not request.user.is_active:
                 return HttpResponseForbidden(
                     '<h1>403 Forbidden</h1>'

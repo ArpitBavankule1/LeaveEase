@@ -46,6 +46,12 @@ class StudentProfile(models.Model):
         max_length=20,
         help_text='Academic batch (e.g., 2023-2027).',
     )
+    academic_year = models.CharField(
+        max_length=20,
+        default='1st Year',
+        blank=True,
+        help_text='Current academic year of study (e.g., 1st Year, 2nd Year, 3rd Year).',
+    )
     section = models.CharField(
         max_length=10,
         help_text='Class section (e.g., A, B, C).',

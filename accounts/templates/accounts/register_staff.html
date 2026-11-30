@@ -5,7 +5,7 @@
 
 {% block body %}
 <div class="auth-page">
-    <div class="auth-card auth-card--wide">
+    <div class="auth-card" style="max-width: 600px;">
         <!-- ASM Official Logo & LeaveEase Branding -->
         <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
             <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
@@ -19,196 +19,54 @@
             <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.75rem; letter-spacing: -0.5px;">
                 <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
                     <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
-                </a> &bull; Faculty / Staff Registration
+                </a> &bull; Faculty / Staff Provisioning
             </h1>
             <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
                 Official Faculty &amp; Staff Portal &bull; ASM Institutions
             </p>
         </div>
 
-        {% if form.non_field_errors %}
-        <ul class="non-field-errors">
-            {% for error in form.non_field_errors %}
-            <li>{{ error }}</li>
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
             {% endfor %}
         </ul>
         {% endif %}
 
-        <form method="post">
-            {% csrf_token %}
-
-            <!-- 1. Primary: Choose Name from Official College Roster -->
-            <div class="form-group" style="background: var(--color-primary-light); border: 2px solid var(--color-primary); border-radius: var(--border-radius); padding: 14px 16px; margin-bottom: 20px;">
-                <label for="id_faculty_member" style="font-weight: 700; color: var(--color-primary); font-size: 0.95rem; display: block; margin-bottom: 6px;">
-                    &#9733; Select Your Name from Official College Roster
-                </label>
-                {{ form.faculty_member }}
-                {% for error in form.faculty_member.errors %}
-                <ul class="errorlist"><li>{{ error }}</li></ul>
-                {% endfor %}
-                <span style="font-size: 0.8rem; color: var(--color-gray-700); display: block; margin-top: 6px;">
-                    Selecting your name automatically populates your official ASM email, contact profile, and designated faculty role.
-                </span>
-
-                <!-- Dynamic Verified Badge Display -->
-                <div id="verified_faculty_badge" style="display: none; margin-top: 12px; padding: 12px 14px; background: #ffffff; border: 1.5px solid #28a745; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
-                    <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #1e7e34; font-size: 0.9rem; margin-bottom: 6px;">
-                        <span style="font-size: 1.1rem;">&#10004;</span> Verified ASM Institutional Record
-                    </div>
-                    <div style="font-size: 0.86rem; color: #334155; line-height: 1.5;">
-                        <div><strong>Official Email:</strong> <code id="badge_email" style="color: #0072bc; font-size: 0.9rem; font-weight: 700;"></code></div>
-                        <div><strong>Contact No:</strong> <span id="badge_contact" style="font-weight: 600;"></span></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 2. Account Login Credentials -->
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="id_username">Login Username</label>
-                    {{ form.username }}
-                    {% for error in form.username.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                    <small class="helptext">{{ form.username.help_text }}</small>
-                </div>
-                <div class="form-group">
-                    <label for="id_email">Official Email</label>
-                    {{ form.email }}
-                    {% for error in form.email.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                    <small class="helptext">{{ form.email.help_text }}</small>
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="id_password">Password</label>
-                    {{ form.password }}
-                    {% for error in form.password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-                <div class="form-group">
-                    <label for="id_confirm_password">Confirm Password</label>
-                    {{ form.confirm_password }}
-                    {% for error in form.confirm_password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-            </div>
-
-            <!-- 3. Optional / Manual Entry Section (For "Other Faculty / HOD") -->
-            <div style="border-top: 1px dashed var(--color-gray-300); margin: 20px 0 16px; padding-top: 14px;">
-                <h4 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-gray-500); margin-bottom: 12px;">
-                    Manual Profile Details (Optional — only required if selecting "Other Faculty / HOD")
-                </h4>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="id_first_name">First Name</label>
-                        {{ form.first_name }}
-                        {% for error in form.first_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                    </div>
-                    <div class="form-group">
-                        <label for="id_last_name">Last Name</label>
-                        {{ form.last_name }}
-                        {% for error in form.last_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="id_role">Assigned Role</label>
-                        {{ form.role }}
-                        {% for error in form.role.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                    </div>
-                    <div class="form-group">
-                        <label for="id_department">Department</label>
-                        {{ form.department }}
-                        {% for error in form.department.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="id_designation">Designation</label>
-                    {{ form.designation }}
-                    {% for error in form.designation.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-weight: 600;">
-                Register Staff Account
-            </button>
-        </form>
-
-        <div class="auth-card__footer" style="margin-top: 20px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
-            <p style="margin-bottom: 6px;">
-                Already have an account? <a href="{% url 'accounts:login' %}"><strong>Login here</strong></a>
+        {% if not user.is_authenticated or not user.is_hod %}
+        <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 22px 20px; text-align: center; margin-bottom: 22px;">
+            <div style="font-size: 2.2rem; margin-bottom: 8px;">&#128274;</div>
+            <h2 style="font-size: 1.15rem; font-weight: 700; color: #991b1b; margin: 0 0 8px 0;">
+                Administrative Provisioning Required
+            </h2>
+            <p style="font-size: 0.88rem; color: #4b5563; line-height: 1.5; margin: 0 0 14px 0;">
+                Staff and Faculty accounts cannot be registered publicly. Accounts are provisioned exclusively by the Department Head (HOD) or Administrator.
             </p>
-            <p style="color: var(--color-gray-700); margin: 0 0 10px 0;">
-                Are you an enrolled student? <a href="{% url 'accounts:register_student' %}"><strong>Register as Student here</strong></a>
-            </p>
-            <div style="margin-top: 12px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
-                <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
-                    <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
-                </a>
+            <div style="background-color: #ffffff; border: 1px dashed #ef4444; border-radius: 6px; padding: 10px 14px; font-size: 0.82rem; color: #7f1d1d; margin-bottom: 16px;">
+                Faculty members receive an official activation OTP via Brevo once provisioned by their HOD.
             </div>
+            <a href="{% url 'accounts:login' %}" class="btn btn--primary" style="display: inline-block; padding: 10px 22px; font-weight: 700; font-size: 0.92rem; text-decoration: none;">
+                Go to Login Page &rarr;
+            </a>
+        </div>
+        {% else %}
+        <!-- If HOD is logged in, link to HOD staff creation -->
+        <div style="text-align: center; padding: 20px 0;">
+            <p style="font-size: 0.95rem; color: var(--color-gray-700); margin-bottom: 16px;">
+                As Department HOD, you can provision faculty accounts from your Staff Management dashboard.
+            </p>
+            <a href="{% url 'staff:hod_create_staff' %}" class="btn btn--primary" style="padding: 11px 22px; font-weight: 700;">
+                Open HOD Staff Creation Portal &rarr;
+            </a>
+        </div>
+        {% endif %}
+
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
+            <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
+                <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
+            </a>
         </div>
     </div>
 </div>
-
-{{ roster_data|json_script:"roster-data" }}
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var rosterScript = document.getElementById('roster-data');
-    if (!rosterScript) return;
-
-    var rosterData = JSON.parse(rosterScript.textContent || '{}');
-    var select = document.getElementById('id_faculty_member');
-    var emailInput = document.getElementById('id_email');
-    var usernameInput = document.getElementById('id_username');
-    var firstNameInput = document.getElementById('id_first_name');
-    var lastNameInput = document.getElementById('id_last_name');
-    var designationInput = document.getElementById('id_designation');
-    var roleSelect = document.getElementById('id_role');
-    var badge = document.getElementById('verified_faculty_badge');
-    var badgeEmail = document.getElementById('badge_email');
-    var badgeContact = document.getElementById('badge_contact');
-
-    function updateFacultyDetails() {
-        var key = select ? select.value : '';
-        if (key && rosterData[key]) {
-            var info = rosterData[key];
-            if (emailInput) {
-                emailInput.value = info.email || '';
-            }
-            if (usernameInput) {
-                usernameInput.value = info.username || '';
-            }
-            if (firstNameInput && !firstNameInput.value) {
-                firstNameInput.value = info.first_name || '';
-            }
-            if (lastNameInput && !lastNameInput.value) {
-                lastNameInput.value = info.last_name || '';
-            }
-            if (designationInput && !designationInput.value) {
-                designationInput.value = info.designation || '';
-            }
-            if (roleSelect && info.role) {
-                roleSelect.value = info.role;
-            }
-            if (badge && badgeEmail && badgeContact) {
-                badgeEmail.textContent = info.email || 'N/A';
-                badgeContact.textContent = info.contact || 'N/A';
-                badge.style.display = 'block';
-            }
-        } else {
-            if (badge) {
-                badge.style.display = 'none';
-            }
-        }
-    }
-
-    if (select) {
-        select.addEventListener('change', updateFacultyDetails);
-        if (select.value) {
-            updateFacultyDetails();
-        }
-    }
-});
-</script>
 {% endblock %}

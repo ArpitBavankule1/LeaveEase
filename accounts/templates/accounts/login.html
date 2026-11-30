@@ -26,6 +26,14 @@
             </p>
         </div>
 
+        {% if registered or email_hint %}
+        <div style="background-color: #f0fdf4; border-left: 4px solid #48bb78; border-radius: 4px; padding: 12px 14px; margin-bottom: 18px;">
+            <p style="margin: 0; font-size: 0.84rem; color: #166534; line-height: 1.45;">
+                &#9989; <strong>Verification Code Dispatched:</strong> Enter your official college email below, and enter the <strong>6-digit OTP</strong> in the Password field for your first login.
+            </p>
+        </div>
+        {% endif %}
+
         {% if messages %}
         <ul class="messages">
             {% for message in messages %}
@@ -46,7 +54,7 @@
             {% csrf_token %}
 
             <div class="form-group">
-                <label for="id_username">Username</label>
+                <label for="id_username">College Email Address or Username</label>
                 {{ form.username }}
                 {% if form.username.errors %}
                 <ul class="errorlist">
@@ -57,12 +65,15 @@
 
             <div class="form-group">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <label for="id_password" style="margin-bottom: 0;">Password</label>
+                    <label for="id_password" style="margin-bottom: 0;">Password or 6-Digit OTP</label>
                     <a href="{% url 'accounts:forgot_password' %}" style="font-size: 0.82rem; color: #0072bc; font-weight: 600; text-decoration: none;">
                         Forgot Password?
                     </a>
                 </div>
                 {{ form.password }}
+                <small style="font-size: 0.74rem; color: var(--color-gray-500); display: block; margin-top: 3px;">
+                    First-time logging in? Use the 6-digit OTP received on your institutional email.
+                </small>
                 {% if form.password.errors %}
                 <ul class="errorlist">
                     {% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}
@@ -70,22 +81,24 @@
                 {% endif %}
             </div>
 
-            <button type="submit" class="btn btn--primary btn--block">Login</button>
+            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-weight: 700; font-size: 0.95rem;">
+                Login to LeaveEase &rarr;
+            </button>
         </form>
 
         <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
-            <p style="font-size: 0.9rem; color: var(--color-gray-700); margin-bottom: 12px; font-weight: 500;">
-                Don't have an account? Select registration:
+            <p style="font-size: 0.88rem; color: var(--color-gray-700); margin-bottom: 10px; font-weight: 500; text-align: center;">
+                Enrolled student at ASM Institution without an account?
             </p>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <a href="{% url 'accounts:register_student' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
-                    &#127891; Student Registration
-                </a>
-                <a href="{% url 'accounts:register_staff' %}" class="btn btn--outline" style="text-align: center; padding: 10px 8px; font-size: 0.88rem; font-weight: 600;">
-                    &#128188; Staff Registration
+            <div style="text-align: center;">
+                <a href="{% url 'accounts:register_student' %}" class="btn btn--outline" style="display: block; text-align: center; padding: 10px 14px; font-size: 0.88rem; font-weight: 600; text-decoration: none;">
+                    &#127891; Enrolled Student Registration
                 </a>
             </div>
-            <div style="margin-top: 16px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
+            <p style="font-size: 0.78rem; color: var(--color-gray-500); margin: 10px 0 0 0; text-align: center;">
+                Faculty / Staff accounts are created directly by the Department HOD.
+            </p>
+            <div style="margin-top: 14px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
                 <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
                     <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
                 </a>

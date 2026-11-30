@@ -1,0 +1,123 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Create Faculty Staff Account – LeaveEase{% endblock %}
+{% block page_title %}Provision New Faculty Staff Member{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 720px; margin: 0 auto 32px auto;">
+    <div style="margin-bottom: 20px; border-bottom: 1px solid var(--color-gray-200); padding-bottom: 14px;">
+        <h2 style="font-size: 1.25rem; font-weight: 700; color: #0072bc; margin: 0 0 6px 0;">
+            Institutional Faculty Account Provisioning
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--color-gray-600); margin: 0;">
+            Create an official staff account for a Mentor, Class Teacher, or HOD within ASM Institution.
+        </p>
+    </div>
+
+    <!-- Security Notice -->
+    <div style="background-color: #f0fdf4; border-left: 4px solid #48bb78; border-radius: 4px; padding: 12px 16px; margin-bottom: 22px;">
+        <p style="margin: 0; font-size: 0.84rem; color: #166534; line-height: 1.45;">
+            &#128274; <strong>Zero Password Provisioning:</strong> Administrators do not set passwords for staff. Once submitted, an activation 6-digit OTP will be dispatched via Brevo directly to the faculty member's official college email. They will use this OTP to authenticate on their first login and set their own secure permanent password.
+        </p>
+    </div>
+
+    {% if form.non_field_errors %}
+    <ul class="non-field-errors" style="margin-bottom: 18px;">
+        {% for error in form.non_field_errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <form method="post" action="{% url 'staff:hod_create_staff' %}">
+        {% csrf_token %}
+
+        <!-- Section A: Personal Information -->
+        <div style="margin-bottom: 20px; border-bottom: 1px solid var(--color-gray-200); padding-bottom: 16px;">
+            <h3 style="font-size: 0.95rem; font-weight: 700; color: #0072bc; text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 14px 0;">
+                Section A &bull; Personal Information
+            </h3>
+
+            <div class="form-row">
+                <div class="form-group" style="flex: 1;">
+                    <label for="id_full_name">Full Name <span style="color: #ef4444;">*</span></label>
+                    {{ form.full_name }}
+                    {% if form.full_name.errors %}
+                    <ul class="errorlist">{% for err in form.full_name.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="id_email">Official College Email Address <span style="color: #ef4444;">*</span></label>
+                    {{ form.email }}
+                    {% if form.email.errors %}
+                    <ul class="errorlist">{% for err in form.email.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_staff_id">Employee ID / Staff ID <span style="color: #ef4444;">*</span></label>
+                {{ form.staff_id }}
+                {% if form.staff_id.errors %}
+                <ul class="errorlist">{% for err in form.staff_id.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Section B: Professional Information -->
+        <div style="margin-bottom: 24px;">
+            <h3 style="font-size: 0.95rem; font-weight: 700; color: #0072bc; text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 14px 0;">
+                Section B &bull; Professional Information
+            </h3>
+
+            <div class="form-row">
+                <div class="form-group" style="flex: 1;">
+                    <label for="id_role">Designation / Role <span style="color: #ef4444;">*</span></label>
+                    {{ form.role }}
+                    {% if form.role.errors %}
+                    <ul class="errorlist">{% for err in form.role.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="id_department">Department <span style="color: #ef4444;">*</span></label>
+                    {{ form.department }}
+                    {% if form.department.errors %}
+                    <ul class="errorlist">{% for err in form.department.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group" style="flex: 1;">
+                    <label for="id_designation">Official Title / Academic Designation</label>
+                    {{ form.designation }}
+                    {% if form.designation.errors %}
+                    <ul class="errorlist">{% for err in form.designation.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="id_mobile_number">Contact Mobile Number (Optional)</label>
+                    {{ form.mobile_number }}
+                    {% if form.mobile_number.errors %}
+                    <ul class="errorlist">{% for err in form.mobile_number.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_institution">Institution</label>
+                {{ form.institution }}
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <button type="submit" class="btn btn--primary" style="padding: 11px 22px; font-weight: 700; font-size: 0.95rem;">
+                Provision Staff Account &amp; Dispatch Activation OTP &rarr;
+            </button>
+            <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline" style="text-decoration: none;">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

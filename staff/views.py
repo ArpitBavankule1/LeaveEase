@@ -1063,6 +1063,80 @@ def hod_staff_management(request):
 
 @login_required
 @role_required(User.Role.HOD)
+def hod_create_staff(request):
+    """
+    HOD Action: Create new faculty staff member (Mentor, Class Teacher, HOD).
+    Strict Security Rules:
+    - Zero password input.
+    - User account created in uninitialized state (is_password_set=False).
+    - Activation OTP generated and dispatched via Brevo.
+    """
+    from accounts.forms import AdminStaffCreationForm
+    from accounts.models import EmailOTP
+    from accounts.services.otp_service import create_and_send_otp
+
+    form = AdminStaffCreationForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        ip_addr = request.META.get('REMOTE_ADDR')
+
+        success, message, _ = create_and_send_otp(
+            email=user.email,
+            purpose=EmailOTP.Purpose.REGISTRATION,
+            user=user,
+            ip_address=ip_addr,
+        )
+
+        if success:
+            messages.success(
+                request,
+                f"Faculty account for {user.get_full_name() or user.username} provisioned successfully! "
+                f"An activation 6-digit OTP has been sent via Brevo to {user.email}."
+            )
+        else:
+            messages.warning(
+                request,
+                f"Faculty account created, but email notification failed: {message}"
+            )
+        return redirect('staff:hod_staff')
+
+    context = {
+        'form': form,
+        'page_heading': 'Create New Faculty Staff Account',
+        'active_section': 'staff',
+    }
+    return render(request, 'staff/hod/create_staff.html', context)
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_assign_staff(request):
+    """
+    HOD Action: Administrative Staff Responsibility Assignment.
+    Assigns Mentors to student profiles/batches, or Class Teachers to divisions/courses.
+    """
+    from accounts.forms import StaffAssignmentForm
+
+    form = StaffAssignmentForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        count, atype = form.execute_assignment()
+        role_label = 'Mentor' if atype == 'MENTOR' else 'Class Teacher'
+        messages.success(
+            request,
+            f"Successfully updated {role_label} assignments for {count} student profile(s)."
+        )
+        return redirect('staff:hod_staff')
+
+    context = {
+        'form': form,
+        'page_heading': 'Assign Faculty Staff Responsibilities',
+        'active_section': 'staff',
+    }
+    return render(request, 'staff/hod/assign_staff.html', context)
+
+
+@login_required
+@role_required(User.Role.HOD)
 def hod_calendar(request):
     """
     HOD Section 7: Academic Calendar Management.

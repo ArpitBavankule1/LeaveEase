@@ -5,7 +5,7 @@
 
 {% block body %}
 <div class="auth-page">
-    <div class="auth-card auth-card--wide">
+    <div class="auth-card auth-card--wide" style="max-width: 680px;">
         <!-- ASM Official Logo & LeaveEase Branding -->
         <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
             <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
@@ -26,6 +26,21 @@
             </p>
         </div>
 
+        <!-- Security & Process Notice -->
+        <div style="background-color: #f0fdf4; border-left: 4px solid #48bb78; border-radius: 4px; padding: 12px 16px; margin-bottom: 22px;">
+            <p style="margin: 0; font-size: 0.84rem; color: #166534; line-height: 1.45;">
+                &#128274; <strong>Secure Email OTP Verification:</strong> No passwords are set here. Upon submitting your details, a secure 6-digit OTP will be dispatched to your institutional email via Brevo to activate your account.
+            </p>
+        </div>
+
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
         {% if form.non_field_errors %}
         <ul class="non-field-errors">
             {% for error in form.non_field_errors %}
@@ -34,102 +49,137 @@
         </ul>
         {% endif %}
 
-        <form method="post">
+        <form method="post" action="{% url 'accounts:register_student' %}">
             {% csrf_token %}
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="id_first_name">First Name</label>
-                    {{ form.first_name }}
-                    {% for error in form.first_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-                <div class="form-group">
-                    <label for="id_last_name">Last Name</label>
-                    {{ form.last_name }}
-                    {% for error in form.last_name.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            <!-- SECTION A – PERSONAL INFORMATION -->
+            <div style="margin-bottom: 22px; border-bottom: 1px solid var(--color-gray-200); padding-bottom: 16px;">
+                <h3 style="font-size: 0.95rem; font-weight: 700; color: #0072bc; text-transform: uppercase; letter-spacing: 0.8px; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px;">
+                    <span>&#128100;</span> Section A &bull; Personal Information
+                </h3>
+
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_full_name">Full Name <span style="color: #ef4444;">*</span></label>
+                        {{ form.full_name }}
+                        {% if form.full_name.errors %}
+                        <ul class="errorlist">{% for err in form.full_name.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_email">Institutional Email Address <span style="color: #ef4444;">*</span></label>
+                        {{ form.email }}
+                        <small style="font-size: 0.74rem; color: var(--color-gray-500); display: block; margin-top: 3px;">
+                            Verified through Brevo OTP upon submission.
+                        </small>
+                        {% if form.email.errors %}
+                        <ul class="errorlist">{% for err in form.email.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="id_username">Username</label>
-                    {{ form.username }}
-                    {% for error in form.username.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+            <!-- SECTION B – ACADEMIC INFORMATION -->
+            <div style="margin-bottom: 22px; border-bottom: 1px solid var(--color-gray-200); padding-bottom: 16px;">
+                <h3 style="font-size: 0.95rem; font-weight: 700; color: #0072bc; text-transform: uppercase; letter-spacing: 0.8px; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px;">
+                    <span>&#127891;</span> Section B &bull; Academic Information
+                </h3>
+
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_roll_number">PRN / Enrollment Number <span style="color: #ef4444;">*</span></label>
+                        {{ form.roll_number }}
+                        {% if form.roll_number.errors %}
+                        <ul class="errorlist">{% for err in form.roll_number.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_department">Course <span style="color: #ef4444;">*</span></label>
+                        {{ form.department }}
+                        {% if form.department.errors %}
+                        <ul class="errorlist">{% for err in form.department.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="id_email">Email</label>
-                    {{ form.email }}
-                    {% for error in form.email.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_academic_year">Academic Year <span style="color: #ef4444;">*</span></label>
+                        {{ form.academic_year }}
+                        {% if form.academic_year.errors %}
+                        <ul class="errorlist">{% for err in form.academic_year.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_section">Class / Division <span style="color: #ef4444;">*</span></label>
+                        {{ form.section }}
+                        {% if form.section.errors %}
+                        <ul class="errorlist">{% for err in form.section.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="id_batch">Batch <span style="color: #ef4444;">*</span></label>
+                        {{ form.batch }}
+                        {% if form.batch.errors %}
+                        <ul class="errorlist">{% for err in form.batch.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
-            <div class="form-row">
+            <!-- SECTION C – CONTACT INFORMATION -->
+            <div style="margin-bottom: 22px; border-bottom: 1px solid var(--color-gray-200); padding-bottom: 16px;">
+                <h3 style="font-size: 0.95rem; font-weight: 700; color: #0072bc; text-transform: uppercase; letter-spacing: 0.8px; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px;">
+                    <span>&#128222;</span> Section C &bull; Contact Information
+                </h3>
+
                 <div class="form-group">
-                    <label for="id_password">Password</label>
-                    {{ form.password }}
-                    {% for error in form.password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-                <div class="form-group">
-                    <label for="id_confirm_password">Confirm Password</label>
-                    {{ form.confirm_password }}
-                    {% for error in form.confirm_password.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    <label for="id_whatsapp_number">WhatsApp / Mobile Number <span style="color: #ef4444;">*</span></label>
+                    {{ form.whatsapp_number }}
+                    <small style="font-size: 0.74rem; color: var(--color-gray-500); display: block; margin-top: 3px;">
+                        Valid 10-digit Indian mobile number for critical leave alerts.
+                    </small>
+                    {% if form.whatsapp_number.errors %}
+                    <ul class="errorlist">{% for err in form.whatsapp_number.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
                 </div>
             </div>
 
-            <div class="form-row">
+            <!-- SECTION D – INSTITUTION DETAILS & DECLARATION -->
+            <div style="margin-bottom: 22px; padding-bottom: 10px;">
+                <h3 style="font-size: 0.95rem; font-weight: 700; color: #0072bc; text-transform: uppercase; letter-spacing: 0.8px; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px;">
+                    <span>&#127963;</span> Section D &bull; Institution Details
+                </h3>
+
                 <div class="form-group">
-                    <label for="id_department">Department</label>
-                    {{ form.department }}
-                    {% for error in form.department.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+                    <label for="id_institution">Institution</label>
+                    {{ form.institution }}
                 </div>
-                <div class="form-group">
-                    <label for="id_batch">Batch</label>
-                    {{ form.batch }}
-                    {% for error in form.batch.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
+
+                <div class="form-group" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; margin-top: 14px;">
+                    <label style="display: flex; align-items: flex-start; gap: 10px; font-weight: 500; font-size: 0.84rem; color: var(--color-gray-800); cursor: pointer; margin-bottom: 0;">
+                        {{ form.terms_accepted }}
+                        <span>
+                            I declare that the information provided is correct and belongs to me as an enrolled student of <strong>ASM Institution</strong>. <span style="color: #ef4444;">*</span>
+                        </span>
+                    </label>
+                    {% if form.terms_accepted.errors %}
+                    <ul class="errorlist" style="margin-top: 6px;">{% for err in form.terms_accepted.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="id_section">Section</label>
-                    {{ form.section }}
-                    {% for error in form.section.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-                <div class="form-group">
-                    <label for="id_roll_number">Roll Number</label>
-                    {{ form.roll_number }}
-                    {% for error in form.roll_number.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="id_whatsapp_number">WhatsApp Number</label>
-                {{ form.whatsapp_number }}
-                {% for error in form.whatsapp_number.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="id_mentor">Assigned Mentor</label>
-                    {{ form.mentor }}
-                    {% for error in form.mentor.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-                <div class="form-group">
-                    <label for="id_class_teacher">Assigned Class Teacher</label>
-                    {{ form.class_teacher }}
-                    {% for error in form.class_teacher.errors %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endfor %}
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn--primary btn--block">Register</button>
+            <button type="submit" class="btn btn--primary btn--block" style="padding: 13px; font-size: 1rem; font-weight: 700;">
+                Create Student Account &amp; Request OTP &rarr;
+            </button>
         </form>
 
         <div class="auth-card__footer" style="margin-top: 20px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
-            <p style="margin-bottom: 6px;">
-                Already have an account? <a href="{% url 'accounts:login' %}"><strong>Login here</strong></a>
+            <p style="margin-bottom: 6px; font-size: 0.88rem;">
+                Already have an account? <a href="{% url 'accounts:login' %}"><strong>Login to LeaveEase &rarr;</strong></a>
             </p>
-            <p style="color: var(--color-gray-700); margin: 0 0 10px 0;">
-                Are you a faculty member? <a href="{% url 'accounts:register_staff' %}"><strong>Register as Staff / Faculty here</strong></a>
+            <p style="color: var(--color-gray-600); font-size: 0.82rem; margin: 0 0 10px 0;">
+                Note: Faculty and staff accounts are provisioned exclusively by the Department HOD.
             </p>
             <div style="margin-top: 12px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
                 <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
@@ -140,4 +190,3 @@
     </div>
 </div>
 {% endblock %}
-

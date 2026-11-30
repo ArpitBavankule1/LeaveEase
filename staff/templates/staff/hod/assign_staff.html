@@ -1,0 +1,117 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Assign Faculty Staff Responsibilities – LeaveEase{% endblock %}
+{% block page_title %}Assign Faculty Staff Responsibilities{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 760px; margin: 0 auto 32px auto;">
+    <div style="margin-bottom: 20px; border-bottom: 1px solid var(--color-gray-200); padding-bottom: 14px;">
+        <h2 style="font-size: 1.25rem; font-weight: 700; color: #0072bc; margin: 0 0 6px 0;">
+            Administrative Staff Responsibility Assignment
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--color-gray-600); margin: 0;">
+            Assign Mentors to student mentees/batches, and Class Teachers to classes/divisions. Students do not choose their faculty authorities.
+        </p>
+    </div>
+
+    <!-- Security & Architecture Notice -->
+    <div style="background-color: #eff6ff; border-left: 4px solid #0072bc; border-radius: 4px; padding: 12px 16px; margin-bottom: 22px;">
+        <p style="margin: 0; font-size: 0.84rem; color: #1e3a8a; line-height: 1.45;">
+            &#128172; <strong>Sequential Approval Routing Architecture:</strong> Mentors review leave applications at Stage 1, followed by Class Teachers at Stage 2, and HOD at Stage 3. Assigning faculty members ensures applications route automatically to the proper authorities.
+        </p>
+    </div>
+
+    {% if form.non_field_errors %}
+    <ul class="non-field-errors" style="margin-bottom: 18px;">
+        {% for error in form.non_field_errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <form method="post" action="{% url 'staff:hod_assign_staff' %}">
+        {% csrf_token %}
+
+        <div class="form-group" style="margin-bottom: 18px;">
+            <label for="id_assignment_type" style="font-weight: 700; color: #0072bc;">
+                Assignment Responsibility Type <span style="color: #ef4444;">*</span>
+            </label>
+            {{ form.assignment_type }}
+            {% if form.assignment_type.errors %}
+            <ul class="errorlist">{% for err in form.assignment_type.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+        </div>
+
+        <div class="form-row">
+            <div class="form-group" style="flex: 1;">
+                <label for="id_mentor">Mentor (for Mentor Assignment)</label>
+                {{ form.mentor }}
+                {% if form.mentor.errors %}
+                <ul class="errorlist">{% for err in form.mentor.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label for="id_class_teacher">Class Teacher (for Division Assignment)</label>
+                {{ form.class_teacher }}
+                {% if form.class_teacher.errors %}
+                <ul class="errorlist">{% for err in form.class_teacher.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group" style="flex: 1;">
+                <label for="id_department">Department / Course <span style="color: #ef4444;">*</span></label>
+                {{ form.department }}
+                {% if form.department.errors %}
+                <ul class="errorlist">{% for err in form.department.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label for="id_section">Class / Division</label>
+                {{ form.section }}
+                {% if form.section.errors %}
+                <ul class="errorlist">{% for err in form.section.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group" style="flex: 1;">
+                <label for="id_academic_year">Academic Year</label>
+                {{ form.academic_year }}
+                {% if form.academic_year.errors %}
+                <ul class="errorlist">{% for err in form.academic_year.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label for="id_batch">Batch</label>
+                {{ form.batch }}
+                {% if form.batch.errors %}
+                <ul class="errorlist">{% for err in form.batch.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 24px;">
+            <label for="id_students">Specific Students (Optional)</label>
+            {{ form.students }}
+            <small style="font-size: 0.74rem; color: var(--color-gray-500); display: block; margin-top: 3px;">
+                Hold Ctrl (Windows) or Cmd (Mac) to select multiple specific students. Leave empty to apply across all students matching the selected batch/division.
+            </small>
+            {% if form.students.errors %}
+            <ul class="errorlist">{% for err in form.students.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+        </div>
+
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <button type="submit" class="btn btn--primary" style="padding: 11px 22px; font-weight: 700; font-size: 0.95rem;">
+                Apply Assignments &rarr;
+            </button>
+            <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline" style="text-decoration: none;">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

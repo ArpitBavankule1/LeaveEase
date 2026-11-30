@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Check Your Email – LeaveEase | ASM Group of Institutes{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card" style="max-width: 580px;">
+        <!-- ASM Official Logo & LeaveEase Branding -->
+        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
+                <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 85px; width: auto; object-fit: contain;">
+                </a>
+            </div>
+            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
+                Audyogik Shikshan Mandal (ASM Group)
+            </div>
+            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.75rem; letter-spacing: -0.5px;">
+                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
+                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
+                </a>
+            </h1>
+            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
+                Account Created Successfully &bull; Email Verification Dispatched
+            </p>
+        </div>
+
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <!-- Success Email Box -->
+        <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 22px;">
+            <div style="font-size: 2.2rem; margin-bottom: 8px;">&#9993;</div>
+            <h2 style="font-size: 1.15rem; font-weight: 700; color: #166534; margin: 0 0 6px 0;">
+                A 6-Digit OTP Has Been Dispatched
+            </h2>
+            <p style="font-size: 0.88rem; color: #374151; margin: 0 0 10px 0;">
+                We have sent an authentication code to your institutional email:
+            </p>
+            {% if email %}
+            <div style="display: inline-block; background-color: #ffffff; border: 1px dashed #48bb78; border-radius: 6px; padding: 6px 16px; font-weight: 700; color: #0072bc; font-size: 0.95rem;">
+                {{ email }}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Next Steps Card -->
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 20px; margin-bottom: 24px;">
+            <h3 style="font-size: 0.9rem; font-weight: 700; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 12px 0;">
+                How to Complete Your Login:
+            </h3>
+            <ol style="margin: 0; padding-left: 20px; font-size: 0.85rem; color: #475569; line-height: 1.6;">
+                <li>Check your email inbox (and junk / spam folder) for an email from <strong>LeaveEase - ASM Institution</strong>.</li>
+                <li>Copy the <strong>6-digit OTP verification code</strong>. (Valid for <strong>5 minutes</strong>).</li>
+                <li>Click <strong>Proceed to Login</strong> below.</li>
+                <li>Enter your <strong>College Email Address</strong> as your Username.</li>
+                <li>Enter the <strong>6-digit OTP</strong> into the Password field.</li>
+                <li>You will immediately be directed to establish your permanent password (minimum 12 characters).</li>
+            </ol>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <a href="{% url 'accounts:login' %}{% if email %}?email={{ email|urlencode }}&registered=1{% endif %}" class="btn btn--primary btn--block" style="text-align: center; padding: 12px; font-size: 0.95rem; font-weight: 700; text-decoration: none;">
+                Proceed to Login with 6-Digit OTP &rarr;
+            </a>
+
+            {% if email %}
+            <form method="post" action="{% url 'accounts:resend_otp' %}" style="text-align: center; margin-top: 4px;">
+                {% csrf_token %}
+                <input type="hidden" name="email" value="{{ email }}">
+                <button type="submit" class="btn btn--outline" style="font-size: 0.85rem; padding: 8px 16px; cursor: pointer;">
+                    &#8634; Resend Verification Code
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
+            <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
+                <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -143,12 +143,12 @@ if _DATABASE_URL:
     DATABASES['default']['HOST'] = _db_url.hostname or 'localhost'
     if _db_url.port:
         DATABASES['default']['PORT'] = str(_db_url.port)
-elif os.environ.get('VERCEL') == '1' and os.environ.get('DB_HOST', 'localhost') in ('localhost', '127.0.0.1'):
-    # Resilient fallback for serverless preview when remote MySQL host is not configured
+elif os.environ.get('USE_SQLITE') == '1' or (os.environ.get('VERCEL') == '1' and os.environ.get('DB_HOST', 'localhost') in ('localhost', '127.0.0.1')):
+    # Resilient fallback for local test/dev and serverless preview when remote MySQL host is not configured
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': '/tmp/db.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3' if os.environ.get('USE_SQLITE') == '1' else '/tmp/db.sqlite3',
         }
     }
 

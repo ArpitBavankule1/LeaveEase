@@ -49,30 +49,52 @@ def get_client_ip(request):
 
 
 # ---------------------------------------------------------------------------
-# Authentication: Login (Standard Username + Password)
+# Authentication: Login (Unified Standard Password & First-Time Brevo OTP)
 # ---------------------------------------------------------------------------
 
 def login_view(request):
     """
-    Standard Login View:
-    Authenticates with Username or College Email + Permanent Password.
-    Login flow remains standard and uninterrupted; OTP is used exclusively for Registration.
+    Unified Login View:
+    - First login: user enters institutional email and the 6-digit OTP received via Brevo.
+      Validates OTP, creates restricted session, and redirects to Set Permanent Password.
+    - Subsequent logins: user enters institutional email and permanent password.
+      Authenticates directly and redirects to role dashboard without asking for OTP.
     """
     if request.user.is_authenticated:
+        if request.session.get('requires_password_update') or not getattr(request.user, 'is_password_set', True):
+            return redirect('accounts:set_password')
         return redirect('accounts:dashboard')
 
-    form = LoginForm(request.POST or None)
+    email_param = request.GET.get('email', '').strip()
+    registered = request.GET.get('registered')
+    initial_data = {'username': email_param} if email_param else None
+
+    form = LoginForm(request.POST or None, initial=initial_data)
     if request.method == 'POST' and form.is_valid():
         user = form.cleaned_data['user']
-        login(request, user)
-        messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")
+        requires_password_setup = form.cleaned_data.get('requires_password_setup', False)
 
+        login(request, user)
+
+        if requires_password_setup or not user.is_password_set:
+            request.session['requires_password_update'] = True
+            messages.info(
+                request,
+                "First-time authentication verified! Please establish your permanent account password."
+            )
+            return redirect('accounts:set_password')
+
+        messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")
         next_url = request.GET.get('next')
         if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
             return redirect(next_url)
         return redirect('accounts:dashboard')
 
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(request, 'accounts/login.html', {
+        'form': form,
+        'email_hint': email_param,
+        'registered': registered,
+    })
 
 
 def logout_view(request):
@@ -83,20 +105,33 @@ def logout_view(request):
 
 
 # ---------------------------------------------------------------------------
+# Check Email & Instructions Page
+# ---------------------------------------------------------------------------
+
+def check_email_view(request):
+    """
+    Check Email instructions page following Student or Staff registration.
+    Displays institutional instructions on checking email, locating the 6-digit OTP,
+    and using it as temporary password for first login.
+    """
+    email = request.GET.get('email', '').strip()
+    return render(request, 'accounts/check_email.html', {
+        'email': email,
+    })
+
+
+# ---------------------------------------------------------------------------
 # Registration Workflow with Brevo Email OTP
 # ---------------------------------------------------------------------------
 
 def register_view(request):
     """
-    Step 1: Registration Entrypoint.
-    Prompts for College Email Address, checks institutional authorization
-    via roster/domains, generates a 6-digit OTP, dispatches via Brevo, and
-    redirects to the OTP verification page.
+    Registration Entrypoint:
+    Routes to student registration by default or processes email verification.
     """
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
 
-    # If full student registration payload is posted directly (e.g. from existing forms/tests)
     if request.method == 'POST' and 'roll_number' in request.POST:
         return register_student(request)
 
@@ -281,8 +316,19 @@ def complete_registration_view(request):
 
 def register_student(request):
     """
-    Public self-registration form for students.
-    Strictly enforced to only create STUDENT accounts.
+    Final Student Registration Page (ASM Institution).
+    Sections:
+    - Section A: Personal Information (Full Name, Institutional Email)
+    - Section B: Academic Information (PRN, Course, Academic Year, Class/Division, Batch)
+    - Section C: Contact Information (WhatsApp 10-digit mobile number)
+    - Section D: Institution Details (Institution: ASM Institution [fixed], Terms & Conditions [checkbox])
+
+    Workflow:
+    1. Validates all inputs.
+    2. Atomically creates User (is_password_set=False, unusable password) and StudentProfile (mentor=None, class_teacher=None).
+    3. Generates 6-digit OTP via secrets.
+    4. Dispatches OTP via Brevo API.
+    5. Redirects to /accounts/check-email/?email={email}.
     """
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
@@ -290,77 +336,110 @@ def register_student(request):
     form = StudentRegistrationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        user.is_password_set = True
-        user.save()
-        login(request, user)
-        messages.success(request, 'Registration successful! Welcome to LeaveEase.')
-        return redirect('accounts:student_dashboard')
+        ip_addr = get_client_ip(request)
+
+        # Dispatch 6-digit OTP via Brevo
+        success, message, _ = create_and_send_otp(
+            email=user.email,
+            purpose=EmailOTP.Purpose.REGISTRATION,
+            user=user,
+            ip_address=ip_addr,
+        )
+
+        if success:
+            messages.success(
+                request,
+                f"Registration details submitted successfully! A 6-digit verification code has been dispatched to {user.email}."
+            )
+        else:
+            messages.warning(
+                request,
+                f"Account created, but email delivery encountered an issue: {message}. Please use the resend button if needed."
+            )
+
+        return redirect(f"{reverse('accounts:check_email')}?email={user.email}")
 
     return render(request, 'accounts/register_student.html', {'form': form})
 
 
 def register_staff(request):
     """
-    Staff / Faculty registration view.
-    Open for faculty self-service registration via the special link beside student registration,
-    as well as for HOD administrative account provisioning.
+    Staff / Faculty registration endpoint.
+    Public self-registration is strictly blocked.
+    Only authenticated Administrators (HOD or Superuser) can provision staff accounts.
+    If unauthenticated, displays administrative provisioning notice with return navigation.
     """
-    if request.user.is_authenticated and not request.user.is_hod:
+    if not request.user.is_authenticated:
+        if request.method == 'POST':
+            messages.warning(
+                request,
+                "Staff accounts cannot be registered through public registration. "
+                "Faculty accounts are provisioned exclusively by the Department HOD or Administrator."
+            )
+            return redirect('accounts:login')
+        return render(request, 'accounts/register_staff.html')
+
+    if not (request.user.role == User.Role.HOD or request.user.is_superuser):
+        messages.error(request, "Access denied. Only the Department HOD or Administrator can create faculty accounts.")
         return redirect('accounts:dashboard')
 
-    form = StaffRegistrationForm(request.POST or None)
+    from .forms import AdminStaffCreationForm
+    form = AdminStaffCreationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        user.is_password_set = True
-        user.save()
-        if not request.user.is_authenticated:
-            login(request, user)
-            messages.success(request, f'Registration successful! Welcome to LeaveEase, {user.get_full_name() or user.username}.')
-            return redirect('accounts:dashboard')
+        ip_addr = get_client_ip(request)
+        success, message, _ = create_and_send_otp(
+            email=user.email,
+            purpose=EmailOTP.Purpose.REGISTRATION,
+            user=user,
+            ip_address=ip_addr,
+        )
+        if success:
+            messages.success(
+                request,
+                f"Staff account for {user.get_full_name() or user.username} created successfully! "
+                f"An activation OTP has been dispatched to {user.email}."
+            )
         else:
-            messages.success(request, f'Faculty account for {user.get_full_name() or user.username} created successfully.')
-            return redirect('accounts:hod_dashboard')
+            messages.warning(request, f"Staff account created, but email notification failed: {message}")
+        return redirect('staff:hod_staff')
 
-    roster_data = {
-        item['key']: {
-            'email': item.get('email', ''),
-            'contact': item.get('contact', ''),
-            'username': item.get('default_username', ''),
-            'first_name': item.get('first_name', ''),
-            'last_name': item.get('last_name', ''),
-            'designation': item.get('designation', ''),
-            'role': item.get('role', ''),
-        }
-        for item in OFFICIAL_FACULTY_ROSTER
-    }
-
-    return render(request, 'accounts/register_staff.html', {
-        'form': form,
-        'roster_data': roster_data,
-    })
+    return render(request, 'staff/hod/create_staff.html', {'form': form})
 
 
 @login_required
-def update_password_view(request):
+def set_password_view(request):
     """
-    Step 4: Mandatory Password Setup Page.
-    Enforces password complexity (min 8 chars, uppercase, lowercase, numbers, special chars)
-    and marks user setup complete.
+    Step 2: Mandatory Permanent Password Setup.
+    Enforces password complexity (min 12 chars, uppercase, lowercase, numbers, special chars)
+    and marks user setup complete (is_password_set=True).
     """
-    form = UpdatePasswordForm(request.POST or None, user=request.user)
+    if request.user.is_password_set and not request.session.get('requires_password_update'):
+        return redirect('accounts:dashboard')
+
+    from .forms import SetPasswordForm
+    form = SetPasswordForm(request.POST or None, user=request.user)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        # Keep user authenticated after password change
         update_session_auth_hash(request, user)
-        # Clear mandatory setup flags
         request.session.pop('requires_password_update', None)
         messages.success(
             request,
-            "Your permanent password has been set successfully! Welcome to your dashboard.",
+            "Your permanent password has been set successfully! Welcome to LeaveEase.",
         )
+        if user.is_student:
+            return redirect('accounts:student_dashboard')
+        elif user.is_mentor:
+            return redirect('accounts:mentor_dashboard')
+        elif user.is_class_teacher:
+            return redirect('accounts:class_teacher_dashboard')
+        elif user.is_hod:
+            return redirect('accounts:hod_dashboard')
         return redirect('accounts:dashboard')
 
     return render(request, 'accounts/update_password.html', {'form': form})
+
+update_password_view = set_password_view
 
 
 def forgot_password_view(request):
@@ -430,18 +509,10 @@ def reset_password_view(request):
 def dashboard(request):
     """
     Central router that redirects each authenticated user to their role-specific dashboard.
+    Intercepts users requiring permanent password creation and routes to set_password.
     """
-    user = request.user
-    if user.is_student:
-        return redirect('accounts:student_dashboard')
-    elif user.is_mentor:
-        return redirect('accounts:mentor_dashboard')
-    elif user.is_class_teacher:
-        return redirect('accounts:class_teacher_dashboard')
-    elif user.is_hod:
-        return redirect('accounts:hod_dashboard')
-
-    return redirect('accounts:profile')
+    if request.session.get('requires_password_update') or not getattr(request.user, 'is_password_set', True):
+        return redirect('accounts:set_password')
 
     user = request.user
     if user.is_student:
@@ -452,6 +523,8 @@ def dashboard(request):
         return redirect('accounts:class_teacher_dashboard')
     elif user.is_hod:
         return redirect('accounts:hod_dashboard')
+    elif user.is_superuser:
+        return redirect('admin:index')
 
     return redirect('accounts:profile')
 

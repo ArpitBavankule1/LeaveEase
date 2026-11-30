@@ -19,16 +19,19 @@ urlpatterns = [
 
     # Email OTP Registration Workflow (Brevo Transactional Email)
     path('register/', views.register_view, name='register'),
+    path('check-email/', views.check_email_view, name='check_email'),
     path('register/verify-otp/', views.verify_otp_view, name='verify_otp'),
     path('register/complete/', views.complete_registration_view, name='complete_registration'),
     path('register/resend-otp/', views.resend_otp_view, name='resend_otp'),
+    path('resend-otp/', views.resend_otp_view, name='resend_otp_direct'),
 
     # Registration shortcut links
     path('register/student/', views.register_student, name='register_student'),
     path('register/staff/', views.register_staff, name='register_staff'),
 
     # Password Management
-    path('update-password/', views.update_password_view, name='update_password'),
+    path('set-password/', views.set_password_view, name='set_password'),
+    path('update-password/', views.set_password_view, name='update_password'),
     path('forgot-password/', views.forgot_password_view, name='forgot_password'),
     path('reset-password/', views.reset_password_view, name='reset_password'),
 
