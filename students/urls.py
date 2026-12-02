@@ -41,8 +41,10 @@ urlpatterns = [
     # 7. Track Application
     path('track/<int:pk>/', views.track_application, name='track_application'),
 
-    # 8. Profile
+    # 8. Profile, Printable Form & Protected Photograph
     path('profile/', views.student_profile_view, name='profile'),
+    path('profile/print/', views.student_profile_print_view, name='profile_print'),
+    path('photo/<int:pk>/', views.student_photo_view, name='student_photo'),
 
     # Secure proof document download
     path('document/<int:pk>/download/', views.download_document, name='download_document'),

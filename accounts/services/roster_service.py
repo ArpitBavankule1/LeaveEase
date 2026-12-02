@@ -41,14 +41,12 @@ def get_faculty_roster_entry(email: str) -> Optional[Dict[str, Any]]:
 
 def determine_institutional_eligibility(email: str) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     """
-    Evaluates whether an email address is authorized for registration at ASM Institution.
+    Evaluates whether an email address is authorized for public student registration
+    at ASM Institution.
 
-    Returns:
-        (is_eligible: bool, role_or_reason: str, metadata: dict or None)
-        If eligible:
-            (True, User.Role.*, faculty_metadata_if_any)
-        If ineligible:
-            (False, error_message, None)
+    Security:
+    Public registration NEVER auto-assigns HOD, Class Teacher, or Mentor roles.
+    Staff accounts must go through Staff Public Registration + Administrator Approval.
     """
     normalized = normalize_email(email)
     if not normalized or "@" not in normalized:
@@ -56,23 +54,7 @@ def determine_institutional_eligibility(email: str) -> Tuple[bool, str, Optional
 
     domain = normalized.split("@")[-1]
 
-    # 1. Check if email belongs to official Faculty Roster
-    faculty_entry = get_faculty_roster_entry(normalized)
-    if faculty_entry:
-        role = faculty_entry.get("role", User.Role.MENTOR)
-        return True, role, faculty_entry
-
-    # 2. Check for institutional HOD designation
-    if normalized.startswith("hod") and domain in AUTHORIZED_COLLEGE_DOMAINS:
-        return True, User.Role.HOD, {
-            "first_name": "Head of Department",
-            "last_name": "(HOD)",
-            "role": User.Role.HOD,
-            "designation": "Professor & Head of Department",
-            "default_username": normalized.split("@")[0],
-        }
-
-    # 3. Check for student authorization under valid institutional domains
+    # Check for authorized institutional domains (returns STUDENT only for public eligibility)
     if any(domain == d or domain.endswith("." + d) for d in AUTHORIZED_COLLEGE_DOMAINS):
         return True, User.Role.STUDENT, None
 

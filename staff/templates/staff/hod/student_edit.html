@@ -1,0 +1,134 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Edit Student {{ student_profile.roll_number }} – LeaveEase{% endblock %}
+{% block page_title %}{{ page_heading }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'staff:hod_student_detail' student_profile.pk %}" class="btn btn--outline btn--sm">&larr; Back to Student Profile</a>
+</div>
+
+<form method="post" action="" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <ul class="non-field-errors">{{ form.non_field_errors }}</ul>
+    {% endif %}
+
+    <!-- Photo Upload Panel -->
+    <div class="section-card" style="border-top: 3px solid #16a34a;">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Student Photograph Upload</h3>
+            <span class="badge badge--info">{{ student_profile.roll_number }}</span>
+        </div>
+        <div class="profile-photo-panel">
+            <div class="profile-avatar--passport">
+                {% if student_profile.profile_photo %}
+                    <img src="{% url 'students:student_photo' student_profile.pk %}" alt="Student Photograph">
+                {% else %}
+                    {{ student_profile.user.first_name|slice:":1"|default:"S"|upper }}{{ student_profile.user.last_name|slice:":1"|default:""|upper }}
+                {% endif %}
+            </div>
+            <div class="photo-upload-box">
+                <label for="{{ form.profile_photo.id_for_label }}">Upload / Replace Student Photograph</label>
+                {{ form.profile_photo }}
+                <span class="photo-upload-box__hint">
+                    Supported formats: <strong>JPG, JPEG, PNG, WEBP</strong> &bull; Max size: <strong>2 MB</strong>. Leave empty to keep current photo.
+                </span>
+                {{ form.profile_photo.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Personal & Contact Details -->
+    <div class="section-card">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Identity &amp; Contact Information</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.full_name.id_for_label }}">Full Name <span class="portal-req">*</span></label>
+                {{ form.full_name }}
+                {{ form.full_name.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.roll_number.id_for_label }}">PRN / Roll Number <span class="portal-req">*</span></label>
+                {{ form.roll_number }}
+                {{ form.roll_number.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.email.id_for_label }}">Institutional Email ID <span class="portal-req">*</span></label>
+                {{ form.email }}
+                {{ form.email.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.whatsapp_number.id_for_label }}">Mobile Number <span class="portal-req">*</span></label>
+                {{ form.whatsapp_number }}
+                {{ form.whatsapp_number.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.alternate_mobile_number.id_for_label }}">Alternate Mobile Number</label>
+                {{ form.alternate_mobile_number }}
+                {{ form.alternate_mobile_number.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Academic Enrollment & Faculty Assignment -->
+    <div class="section-card">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Academic Enrollment &amp; Faculty Assignment</h3>
+        </div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label for="{{ form.department.id_for_label }}">Department / Course</label>
+                {{ form.department }}
+                {{ form.department.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.academic_year.id_for_label }}">Academic Year</label>
+                {{ form.academic_year }}
+                {{ form.academic_year.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.semester.id_for_label }}">Semester</label>
+                {{ form.semester }}
+                {{ form.semester.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.mca_year.id_for_label }}">Year (I / II)</label>
+                {{ form.mca_year }}
+                {{ form.mca_year.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.section.id_for_label }}">Class / Division</label>
+                {{ form.section }}
+                {{ form.section.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.batch.id_for_label }}">Batch</label>
+                {{ form.batch }}
+                {{ form.batch.errors }}
+            </div>
+        </div>
+        <div class="form-grid-2" style="margin-top: 16px;">
+            <div class="form-group">
+                <label for="{{ form.mentor.id_for_label }}">Assigned Mentor</label>
+                {{ form.mentor }}
+                {{ form.mentor.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.class_teacher.id_for_label }}">Assigned Class Teacher</label>
+                {{ form.class_teacher }}
+                {{ form.class_teacher.errors }}
+            </div>
+        </div>
+    </div>
+
+    <div class="section-card" style="background: #f8fafc;">
+        <div class="action-bar" style="justify-content: flex-end;">
+            <a href="{% url 'staff:hod_student_detail' student_profile.pk %}" class="btn btn--secondary">Cancel</a>
+            <button type="submit" class="btn btn--primary">Save Student Profile</button>
+        </div>
+    </div>
+</form>
+{% endblock %}

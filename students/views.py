@@ -23,14 +23,17 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.text import get_valid_filename
 
 from accounts.decorators import role_required
-from accounts.forms import StudentProfileForm
 from accounts.models import User
 from leave_management.forms import LeaveApplicationForm
 from leave_management.models import LeaveApplication, LeaveDocument, Approval
+from staff.models import MentoringRecord
+from students.forms import StudentMyProfileForm
 from students.models import StudentProfile
+from students.services import calculate_student_profile_completion
 
 
 # ---------------------------------------------------------------------------
@@ -73,8 +76,10 @@ def student_dashboard_overview(request):
     recent_applications = applications.order_by('-created_at')[:5]
 
     attendance = getattr(profile, 'attendance_record', None)
+    completion_summary = calculate_student_profile_completion(profile)
 
     context = {
+        'active_section': 'overview',
         'profile': profile,
         'total_count': total_count,
         'pending_count': pending_count,
@@ -82,6 +87,7 @@ def student_dashboard_overview(request):
         'rejected_count': rejected_count,
         'recent_applications': recent_applications,
         'attendance': attendance,
+        'completion_summary': completion_summary,
     }
     return render(request, 'students/dashboard_overview.html', context)
 
@@ -289,31 +295,153 @@ def track_application(request, pk):
 
 
 # ---------------------------------------------------------------------------
-# 8. Profile
+# 8. My Profile & Protected Photograph Serving
 # ---------------------------------------------------------------------------
+
+def _build_safe_student_mentoring_context(profile):
+    """
+    Returns read-only staff mentoring context for the student.
+    Explicitly omits confidential_notes from student-facing data.
+    """
+    record = getattr(profile, 'mentoring_record', None)
+    safe_record = None
+    if record:
+        safe_record = {
+            'allotment_date': record.allotment_date,
+            'overall_progress': record.get_overall_progress_display() if record.overall_progress else '',
+            'behaviour_discipline': record.get_behaviour_discipline_display() if record.behaviour_discipline else '',
+            'referred_to': record.get_referred_to_display() if record.referred_to else '',
+            'mentor_remarks': record.mentor_remarks,
+            'student_declaration': record.student_declaration,
+            'student_signature_name': record.student_signature_name,
+            'student_signed_at': record.student_signed_at,
+            'mentor_signature_name': record.mentor_signature_name,
+            'mentor_signed_at': record.mentor_signed_at,
+            'hod_signature_name': record.hod_signature_name,
+            'hod_signed_at': record.hod_signed_at,
+        }
+    return safe_record
+
 
 @login_required
 @role_required(User.Role.STUDENT)
 def student_profile_view(request):
-    """Section 8: View academic enrollment data and update WhatsApp contact number."""
+    """
+    Section 8: Comprehensive Student My Profile (View / Edit modes, photo upload,
+    completion percentage, and read-only Staff Mentoring summary).
+    Strictly scoped to the authenticated student's own profile.
+    """
     profile = _get_student_profile_or_redirect(request)
     if not profile:
         return redirect('accounts:profile')
 
-    form = StudentProfileForm(request.POST or None, instance=profile)
-    if request.method == 'POST' and form.is_valid():
-        form.save()
-        messages.success(request, 'Your contact details have been updated successfully.')
-        return redirect('students:profile')
+    is_edit_mode = request.GET.get('edit') == '1'
+    form = StudentMyProfileForm(instance=profile)
+
+    if request.method == 'POST':
+        action = request.POST.get('action', 'save_profile')
+        if action == 'sign_declaration':
+            record, _ = MentoringRecord.objects.get_or_create(student=profile)
+            record.student_declaration = True
+            record.student_signature_name = (
+                profile.user.get_full_name() or profile.user.username
+            )
+            record.student_signed_at = timezone.now().date()
+            record.save(
+                update_fields=[
+                    'student_declaration',
+                    'student_signature_name',
+                    'student_signed_at',
+                    'updated_at',
+                ]
+            )
+            messages.success(request, 'Mentee declaration signed and recorded.')
+            return redirect('students:profile')
+
+        form = StudentMyProfileForm(request.POST, request.FILES, instance=profile)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Your profile details have been saved successfully.')
+            return redirect('students:profile')
+        is_edit_mode = True
+        messages.error(request, 'Please correct the errors below and try saving again.')
 
     attendance = getattr(profile, 'attendance_record', None)
+    completion_summary = calculate_student_profile_completion(profile)
+    mentoring_summary = _build_safe_student_mentoring_context(profile)
+    academic_performances = profile.academic_performances.all()
+    meeting_logs = profile.meeting_logs.select_related('mentor').all()
+
+    context = {
+        'active_section': 'profile',
+        'profile': profile,
+        'form': form,
+        'is_edit_mode': is_edit_mode,
+        'attendance': attendance,
+        'completion_summary': completion_summary,
+        'mentoring_summary': mentoring_summary,
+        'academic_performances': academic_performances,
+        'meeting_logs': meeting_logs,
+    }
+    return render(request, 'students/profile.html', context)
+
+
+@login_required
+@role_required(User.Role.STUDENT)
+def student_profile_print_view(request):
+    """
+    Printable official ASM IBMR MCA Mentor-Mentee Student Profile sheet.
+    Strictly scoped to the authenticated student's own profile and omits confidential_notes.
+    """
+    profile = _get_student_profile_or_redirect(request)
+    if not profile:
+        return redirect('accounts:profile')
 
     context = {
         'profile': profile,
-        'form': form,
-        'attendance': attendance,
+        'attendance': getattr(profile, 'attendance_record', None),
+        'completion_summary': calculate_student_profile_completion(profile),
+        'mentoring_summary': _build_safe_student_mentoring_context(profile),
+        'academic_performances': profile.academic_performances.all(),
+        'meeting_logs': profile.meeting_logs.select_related('mentor').all(),
     }
-    return render(request, 'students/profile.html', context)
+    return render(request, 'students/profile_print.html', context)
+
+
+@login_required
+def student_photo_view(request, pk):
+    """
+    Protected student profile photograph endpoint enforcing strict object-level access control.
+    """
+    target_profile = get_object_or_404(StudentProfile, pk=pk)
+
+    is_owner = (
+        request.user.role == User.Role.STUDENT
+        and target_profile.user_id == request.user.pk
+    )
+    is_assigned_staff = (
+        request.user.role in (User.Role.MENTOR, User.Role.CLASS_TEACHER)
+        and (
+            target_profile.mentor_id == request.user.pk
+            or target_profile.class_teacher_id == request.user.pk
+        )
+    )
+    is_hod_or_admin = (
+        request.user.is_superuser
+        or request.user.role == User.Role.HOD
+    )
+
+    if not (is_owner or is_assigned_staff or is_hod_or_admin):
+        return HttpResponseForbidden('You do not have permission to view this photograph.')
+
+    if not target_profile.profile_photo or not os.path.exists(target_profile.profile_photo.path):
+        raise Http404('Profile photograph not found.')
+
+    mime_type, _ = mimetypes.guess_type(target_profile.profile_photo.path)
+    return FileResponse(
+        open(target_profile.profile_photo.path, 'rb'),
+        content_type=mime_type or 'image/jpeg',
+    )
 
 
 # ---------------------------------------------------------------------------

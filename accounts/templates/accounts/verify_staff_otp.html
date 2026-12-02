@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verify Staff Email – LeaveEase | ASM Institution{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/portal_auth.css' %}">
+{% endblock %}
+
+{% block body %}
+<div class="portal-auth-page">
+    <div class="portal-card portal-card--narrow">
+        <div class="portal-brand">
+            <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                <img src="{% static 'images/asm_logo.png' %}" alt="ASM Institution" class="portal-brand__logo">
+            </a>
+            <div class="portal-brand__org">A Project by ASM Institution</div>
+            <div class="portal-brand__wordmark">
+                <a href="{% url 'core:home' %}" style="text-decoration: none; color: inherit;">
+                    Leave<span>Ease</span>
+                </a>
+            </div>
+            <p class="portal-brand__system">College Leave Application Management System</p>
+            <h1 class="portal-page-title">Staff Email Verification</h1>
+        </div>
+
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if awaiting_approval %}
+        <div class="portal-notice" style="text-align: center; padding: 24px 20px;">
+            <div style="font-size: 2.2rem; margin-bottom: 8px;">&#9989;</div>
+            <h2 style="font-size: 1.15rem; font-weight: 700; color: #14532d; margin: 0 0 10px 0;">
+                Email Verified &ndash; Pending Administrator Approval
+            </h2>
+            <p style="margin: 0 0 12px 0; font-size: 0.92rem; color: #1e293b; line-height: 1.55;">
+                {{ approval_message }}
+            </p>
+            {% if staff_req %}
+            <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 6px; padding: 12px 16px; text-align: left; font-size: 0.85rem; color: #334155; margin-top: 12px;">
+                <div><strong>Applicant:</strong> {{ staff_req.full_name }}</div>
+                <div><strong>Email:</strong> {{ staff_req.official_email }}</div>
+                <div><strong>Employee ID:</strong> {{ staff_req.employee_id }}</div>
+                <div><strong>Status:</strong> {{ staff_req.get_status_display }}</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <a href="{% url 'core:home' %}" class="portal-btn-navy portal-btn-block">
+            Return to LeaveEase Home &rarr;
+        </a>
+        {% elif already_reviewed %}
+        <div class="portal-notice portal-notice--navy" style="text-align: center;">
+            <p style="margin: 0; font-size: 0.92rem;">
+                This staff registration request has already been reviewed (Status: <strong>{{ staff_req.get_status_display }}</strong>).
+            </p>
+        </div>
+        <a href="{% url 'accounts:login' %}" class="portal-btn-navy portal-btn-block">
+            Go to Login &rarr;
+        </a>
+        {% else %}
+        <div class="portal-notice portal-notice--navy" style="text-align: center;">
+            <p style="margin: 0 0 6px 0; font-size: 0.9rem;">
+                Enter the 6-digit verification code sent to:
+            </p>
+            <strong style="color: #0f2b4c;">{{ email }}</strong>
+            <p style="margin: 6px 0 0 0; font-size: 0.78rem; color: #64748b;">
+                Valid for 5 minutes &bull; Single-use only
+            </p>
+        </div>
+
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" action="{% url 'accounts:verify_staff_otp' %}?email={{ email|urlencode }}">
+            {% csrf_token %}
+            <input type="hidden" name="email" value="{{ email }}">
+
+            <div class="form-group">
+                <label for="id_otp" style="text-align: center; display: block;">Verification Code (OTP) <span class="portal-req">*</span></label>
+                {{ form.otp }}
+                {% if form.otp.errors %}
+                <ul class="errorlist" style="text-align: center;">{% for err in form.otp.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="portal-btn-green portal-btn-block">
+                Verify Official Email &rarr;
+            </button>
+        </form>
+
+        <form method="post" action="{% url 'accounts:resend_otp' %}" style="text-align: center; margin-top: 14px;">
+            {% csrf_token %}
+            <input type="hidden" name="email" value="{{ email }}">
+            <input type="hidden" name="purpose" value="STAFF_EMAIL_VERIFICATION">
+            <button type="submit" class="btn btn--outline" style="font-size: 0.85rem; padding: 8px 16px; cursor: pointer;">
+                &#8634; Resend Verification Code (60s cooldown)
+            </button>
+        </form>
+        {% endif %}
+
+        <div class="auth-card__footer" style="margin-top: 22px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+            <a href="{% url 'core:home' %}" class="auth-home-footer-link" style="color: #0f2b4c;">
+                &#8592; Return to Home Page
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

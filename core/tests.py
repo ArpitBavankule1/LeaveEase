@@ -148,3 +148,15 @@ class PublicWebsiteTests(TestCase):
             self.assertContains(response, 'Return to Home Page')
             self.assertContains(response, f'href="{home_url}"')
             self.assertNotContains(response, 'auth-home-nav')
+
+    def test_vercel_proxy_and_favicon_configuration(self):
+        """Test Vercel forwarded HTTPS host renders 200 and /favicon.ico does not 404."""
+        home_resp = self.client.get(
+            '/',
+            HTTP_HOST='leave-ease-pi.vercel.app',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(home_resp.status_code, 200)
+        fav_resp = self.client.get('/favicon.ico')
+        self.assertEqual(fav_resp.status_code, 302)
+        self.assertIn('/static/images/asm_logo.png', fav_resp['Location'])

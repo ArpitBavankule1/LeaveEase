@@ -300,26 +300,50 @@ class SecurityAndWorkflowAuditTestCase(TestCase):
 
     # 1. Student registration and login
     def test_01_student_registration_and_login(self):
-        """Student registers successfully, logs in, and session is established."""
-        reg_response = self.client.post(reverse('accounts:register_student'), {
-            'username': 'new_student',
-            'first_name': 'New',
-            'last_name': 'Student',
-            'email': 'new_student@college.edu',
-            'password': 'Password@123',
-            'confirm_password': 'Password@123',
-            'roll_number': '263999',
-            'department': self.dept.id,
-            'batch': '2026-2028',
-            'section': 'A',
-            'whatsapp_number': '9876543299',
-        })
+        """Student registers via OTP flow, sets permanent password, logs in, and session is established."""
+        from unittest.mock import patch
+        from django.contrib.auth.hashers import make_password
+        from accounts.models import EmailOTP
+
+        with patch('accounts.services.brevo_email.urllib.request.urlopen') as mock_urlopen:
+            mock_urlopen.return_value.__enter__.return_value.getcode.return_value = 201
+            reg_response = self.client.post(reverse('accounts:register_student'), {
+                'full_name': 'New Student',
+                'email': 'new_student@college.edu',
+                'roll_number': '263999',
+                'department': self.dept.id,
+                'academic_year': '1st Year',
+                'section': 'A',
+                'batch': '2026-2028',
+                'whatsapp_number': '9876543299',
+                'terms_accepted': 'on',
+            })
         self.assertEqual(reg_response.status_code, 302)
-        self.assertTrue(User.objects.filter(username='new_student').exists())
+        self.assertTrue(User.objects.filter(email='new_student@college.edu').exists())
+
+        otp_rec = EmailOTP.objects.get(email='new_student@college.edu', is_used=False)
+        raw_otp = '123789'
+        otp_rec.otp_hash = make_password(raw_otp)
+        otp_rec.save(update_fields=['otp_hash'])
+
+        otp_login = self.client.post(reverse('accounts:login'), {
+            'username': 'new_student@college.edu',
+            'password': raw_otp,
+        })
+        self.assertEqual(otp_login.status_code, 302)
+        self.assertIn(reverse('accounts:set_password'), otp_login.url)
+
+        pw_resp = self.client.post(reverse('accounts:set_password'), {
+            'new_password': 'StrongAuditPass@2026!',
+            'confirm_password': 'StrongAuditPass@2026!',
+        }, follow=True)
+        self.assertEqual(pw_resp.status_code, 200)
+        self.assertRedirects(pw_resp, reverse('students:overview'))
+        self.client.logout()
 
         login_response = self.client.post(reverse('accounts:login'), {
-            'username': 'new_student',
-            'password': 'Password@123',
+            'username': 'new_student@college.edu',
+            'password': 'StrongAuditPass@2026!',
         }, follow=True)
         self.assertEqual(login_response.status_code, 200)
         self.assertRedirects(login_response, reverse('students:overview'))

@@ -46,6 +46,32 @@
     </div>
 </div>
 
+<!-- Profile Completion Indicator -->
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 10px;">
+        <div>
+            <h3 class="card__title" style="margin-bottom: 2px;">My Profile Completion</h3>
+            <small style="color: var(--color-gray-500);">
+                {{ completion_summary.completed_count }} of {{ completion_summary.total_count }} student profile details completed
+            </small>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: 1.3rem; font-weight: 800; color: #0f2b4c;">{{ completion_summary.percentage }}%</span>
+            <a href="{% url 'students:profile' %}" class="btn btn--outline btn--sm">
+                {% if completion_summary.percentage < 100 %}Complete My Profile{% else %}View My Profile{% endif %}
+            </a>
+        </div>
+    </div>
+    <div class="progress-track">
+        <div class="progress-fill" style="width: {{ completion_summary.percentage }}%;"></div>
+    </div>
+    {% if completion_summary.incomplete_sections %}
+    <p style="margin-top: 10px; font-size: 0.82rem; color: var(--color-gray-600);">
+        <strong>Sections remaining:</strong> {{ completion_summary.incomplete_sections|join:", " }}
+    </p>
+    {% endif %}
+</div>
+
 <!-- Two-Column Layout: Attendance & Faculty Assignment -->
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px;">
     <!-- Attendance Card -->

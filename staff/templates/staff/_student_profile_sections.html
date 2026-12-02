@@ -1,0 +1,306 @@
+<!-- Reusable Student Sections A-L & Mentoring Forms Partial for Authorized Faculty/Admin -->
+<div class="section-card">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Student Mentor-Mentee Profile (Sections A–L)</h3>
+        <span class="badge badge--info">{{ completion_summary.percentage }}% Complete</span>
+    </div>
+
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Date of Birth / Gender</span>
+            <span class="kv-value">
+                {{ student_profile.date_of_birth|date:"d M Y"|default:"N/A" }}
+                {% if student_profile.gender %} &bull; {{ student_profile.get_gender_display }}{% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Alternate Mobile / Blood Group / Category</span>
+            <span class="kv-value">
+                {{ student_profile.alternate_mobile_number|default:"N/A" }}
+                &bull; {{ student_profile.blood_group|default:"N/A" }}
+                &bull; {{ student_profile.category|default:"N/A" }}
+            </span>
+        </div>
+        <div class="kv-card kv-card--full">
+            <span class="kv-label">Permanent Address</span>
+            <span class="kv-value">{{ student_profile.permanent_address|default:"Not provided" }}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Parent / Guardian &amp; Contact</span>
+            <span class="kv-value">
+                {{ student_profile.parent_guardian_name|default:"N/A" }}
+                {% if student_profile.parent_contact_number %} ({{ student_profile.parent_contact_number }}){% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Parent Occupation &amp; Residence</span>
+            <span class="kv-value">
+                {{ student_profile.parent_occupation|default:"N/A" }}
+                {% if student_profile.residence_type %} &bull; {{ student_profile.get_residence_type_display }}{% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">10th / 12th Education</span>
+            <span class="kv-value">
+                10th: {{ student_profile.tenth_percentage|default:"-" }}% ({{ student_profile.tenth_passing_year|default:"-" }}) |
+                12th: {{ student_profile.twelfth_percentage|default:"-" }}% ({{ student_profile.twelfth_passing_year|default:"-" }})
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Previous Degree</span>
+            <span class="kv-value">
+                {{ student_profile.previous_degree|default:"N/A" }}
+                {% if student_profile.previous_university %} ({{ student_profile.previous_university }}){% endif %}
+                {% if student_profile.previous_percentage_cgpa %} – {{ student_profile.previous_percentage_cgpa }}{% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">MCA Year &amp; Semester</span>
+            <span class="kv-value">
+                {{ student_profile.academic_year|default:"-" }} &bull;
+                {{ student_profile.semester|default:"-" }} &bull;
+                {% if student_profile.mca_year == '2026-2028' or student_profile.mca_year == '2025-2027' %}
+                    {{ student_profile.mca_year }} Student
+                {% elif student_profile.batch %}
+                    {{ student_profile.batch }} Student
+                {% else %}
+                    -
+                {% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Career Aspiration</span>
+            <span class="kv-value">{{ student_profile.get_career_aspiration_display|default:"Not specified" }}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Programming Languages</span>
+            <span class="kv-value">
+                {% if student_profile.programming_languages %}{{ student_profile.programming_languages|join:", " }}{% else %}None{% endif %}
+                {% if student_profile.programming_languages_other %} ({{ student_profile.programming_languages_other }}){% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Areas of Interest</span>
+            <span class="kv-value">{% if student_profile.areas_of_interest %}{{ student_profile.areas_of_interest|join:", " }}{% else %}None{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Areas of Concern &amp; Support Needed</span>
+            <span class="kv-value">
+                Concerns: {% if student_profile.areas_of_concern %}{{ student_profile.areas_of_concern|join:", " }}{% else %}None{% endif %}<br>
+                Support: {% if student_profile.support_needed %}{{ student_profile.support_needed|join:", " }}{% else %}None{% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Self-Assessment Ratings (1–5)</span>
+            <span class="kv-value">
+                Tech: {{ student_profile.rating_technical_skills|default:"-" }}/5,
+                Comm: {{ student_profile.rating_communication_skills|default:"-" }}/5,
+                Problem: {{ student_profile.rating_problem_solving|default:"-" }}/5,
+                Time: {{ student_profile.rating_time_management|default:"-" }}/5,
+                Team: {{ student_profile.rating_teamwork_leadership|default:"-" }}/5,
+                Conf: {{ student_profile.rating_confidence_motivation|default:"-" }}/5
+            </span>
+        </div>
+        {% if student_profile.challenges_description %}
+        <div class="kv-card kv-card--full">
+            <span class="kv-label">Challenges Described</span>
+            <span class="kv-value">{{ student_profile.challenges_description|linebreaksbr }}</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Staff-Owned Mentoring Record & Confidential Notes -->
+<div class="section-card section-card--staff">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Staff Mentoring Observations &amp; Signatures</h3>
+        <span class="badge badge--info">Staff-Managed</span>
+    </div>
+    <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="mentoring_action" value="save_mentoring">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ mentoring_form.allotment_date.id_for_label }}">Mentor Allotment Date</label>
+                {{ mentoring_form.allotment_date }}
+                {{ mentoring_form.allotment_date.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.overall_progress.id_for_label }}">Overall Progress</label>
+                {{ mentoring_form.overall_progress }}
+                {{ mentoring_form.overall_progress.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.behaviour_discipline.id_for_label }}">Behaviour / Discipline</label>
+                {{ mentoring_form.behaviour_discipline }}
+                {{ mentoring_form.behaviour_discipline.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.referred_to.id_for_label }}">Referred To</label>
+                {{ mentoring_form.referred_to }}
+                {{ mentoring_form.referred_to.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ mentoring_form.mentor_remarks.id_for_label }}">Mentor Remarks (Visible to Student Read-Only)</label>
+                {{ mentoring_form.mentor_remarks }}
+                {{ mentoring_form.mentor_remarks.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ mentoring_form.confidential_notes.id_for_label }}">Confidential Staff Notes (Hidden from Student)</label>
+                {{ mentoring_form.confidential_notes }}
+                {{ mentoring_form.confidential_notes.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.mentor_signature_name.id_for_label }}">Mentor Signature Name</label>
+                {{ mentoring_form.mentor_signature_name }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.mentor_signed_at.id_for_label }}">Mentor Signature Date</label>
+                {{ mentoring_form.mentor_signed_at }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.hod_signature_name.id_for_label }}">HOD Signature Name</label>
+                {{ mentoring_form.hod_signature_name }}
+            </div>
+            <div class="form-group">
+                <label for="{{ mentoring_form.hod_signed_at.id_for_label }}">HOD Signature Date</label>
+                {{ mentoring_form.hod_signed_at }}
+            </div>
+        </div>
+        <button type="submit" class="btn btn--primary">Save Mentoring Observations</button>
+    </form>
+</div>
+
+<!-- Semester-wise MCA Academic Performance Record -->
+<div class="section-card section-card--staff">
+    <div class="section-card__header">
+        <h3 class="section-card__title">MCA Academic Performance Record</h3>
+    </div>
+
+    {% if academic_performances %}
+    <div class="table-wrapper" style="margin-bottom: 18px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Semester</th>
+                    <th>SGPA</th>
+                    <th>CGPA</th>
+                    <th>Backlogs / ATKT</th>
+                    <th>Attendance %</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for perf in academic_performances %}
+                <tr>
+                    <td><strong>{{ perf.semester }}</strong></td>
+                    <td>{{ perf.sgpa|default:"-" }}</td>
+                    <td>{{ perf.cgpa|default:"-" }}</td>
+                    <td>{{ perf.backlogs_atkt }}</td>
+                    <td>{% if perf.attendance_percentage != None %}{{ perf.attendance_percentage }}%{% else %}-{% endif %}</td>
+                    <td>{{ perf.remarks|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="mentoring_action" value="add_academic">
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label for="{{ academic_form.semester.id_for_label }}">Semester</label>
+                {{ academic_form.semester }}
+            </div>
+            <div class="form-group">
+                <label for="{{ academic_form.sgpa.id_for_label }}">SGPA</label>
+                {{ academic_form.sgpa }}
+            </div>
+            <div class="form-group">
+                <label for="{{ academic_form.cgpa.id_for_label }}">CGPA</label>
+                {{ academic_form.cgpa }}
+            </div>
+            <div class="form-group">
+                <label for="{{ academic_form.backlogs_atkt.id_for_label }}">Backlogs / ATKT</label>
+                {{ academic_form.backlogs_atkt }}
+            </div>
+            <div class="form-group">
+                <label for="{{ academic_form.attendance_percentage.id_for_label }}">Attendance %</label>
+                {{ academic_form.attendance_percentage }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ academic_form.remarks.id_for_label }}">Remarks</label>
+                {{ academic_form.remarks }}
+            </div>
+        </div>
+        <button type="submit" class="btn btn--outline btn--sm">Save / Update Semester Performance</button>
+    </form>
+</div>
+
+<!-- Mentoring Meeting Log -->
+<div class="section-card section-card--staff">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Mentoring Meeting Log</h3>
+    </div>
+
+    {% if meeting_logs %}
+    <div class="table-wrapper" style="margin-bottom: 18px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Mode</th>
+                    <th>Mentor</th>
+                    <th>Topics Discussed</th>
+                    <th>Action Plan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in meeting_logs %}
+                <tr>
+                    <td>{{ log.meeting_date|date:"d M Y" }}</td>
+                    <td>{{ log.get_meeting_mode_display }}</td>
+                    <td>{{ log.mentor.get_full_name|default:log.mentor.username }}</td>
+                    <td>{{ log.topics_discussed|linebreaksbr }}</td>
+                    <td>{{ log.action_plan|default:"-"|linebreaksbr }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="mentoring_action" value="add_meeting">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ meeting_form.meeting_date.id_for_label }}">Meeting Date</label>
+                {{ meeting_form.meeting_date }}
+            </div>
+            <div class="form-group">
+                <label for="{{ meeting_form.meeting_mode.id_for_label }}">Mode</label>
+                {{ meeting_form.meeting_mode }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ meeting_form.topics_discussed.id_for_label }}">Topics Discussed</label>
+                {{ meeting_form.topics_discussed }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ meeting_form.action_plan.id_for_label }}">Action Plan</label>
+                {{ meeting_form.action_plan }}
+            </div>
+            <div class="form-group">
+                <label for="{{ meeting_form.mentee_signature.id_for_label }}">Mentee Signature</label>
+                {{ meeting_form.mentee_signature }}
+            </div>
+            <div class="form-group">
+                <label for="{{ meeting_form.mentor_signature.id_for_label }}">Mentor Signature</label>
+                {{ meeting_form.mentor_signature }}
+            </div>
+        </div>
+        <button type="submit" class="btn btn--outline btn--sm">+ Add Mentoring Session Log</button>
+    </form>
+</div>

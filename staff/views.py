@@ -17,26 +17,47 @@ import mimetypes
 import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.decorators import role_required
-from accounts.models import User
+from accounts.forms import CONFIGURED_ACADEMIC_YEARS, CONFIGURED_BATCHES, CONFIGURED_CLASS_DIVISIONS
+from accounts.models import Department, EmailOTP, StaffRegistrationRequest, User
+from accounts.services.lifecycle_service import (
+    _build_dependent_snapshot,
+    deactivate_user_account,
+    permanently_delete_or_anonymize_account,
+    restore_user_account,
+)
+from django.utils import timezone
 from attendance.models import AttendanceRecord
 from calendar_management.models import AcademicCalendar
 from leave_management.models import LeaveApplication, LeaveDocument, Approval
 from staff.forms import (
-    MentorReviewForm,
+    AcademicCalendarForm,
+    AcademicPerformanceForm,
+    AccountLifecycleConfirmForm,
+    AdminStaffEditForm,
+    AdminStudentEditForm,
+    AttendanceRecordForm,
     ClassTeacherReviewForm,
     HODReviewForm,
-    AcademicCalendarForm,
-    AttendanceRecordForm,
+    MentoringMeetingLogForm,
+    MentoringRecordForm,
+    MentorReviewForm,
 )
-from staff.models import StaffProfile
+from staff.models import (
+    AcademicPerformanceRecord,
+    MentoringMeetingLog,
+    MentoringRecord,
+    StaffProfile,
+)
 from students.models import StudentProfile
+from students.services import calculate_student_profile_completion
 
 
 # ---------------------------------------------------------------------------
@@ -44,8 +65,10 @@ from students.models import StudentProfile
 # ---------------------------------------------------------------------------
 
 def _get_mentor_profile(user):
-    """Returns the staff profile for the faculty member."""
-    return getattr(user, 'staff_profile', None)
+    """Safely returns the staff profile for the faculty member, or None."""
+    if not user or not getattr(user, 'pk', None):
+        return None
+    return StaffProfile.objects.select_related('department').filter(user=user).first()
 
 
 # ---------------------------------------------------------------------------
@@ -200,27 +223,117 @@ def mentor_student_profiles(request):
 # Student Detail View (from Student Profiles list)
 # ---------------------------------------------------------------------------
 
+def _handle_mentoring_post(request, student_profile, is_hod_or_admin=False):
+    """
+    Shared handler for authorized staff updating MentoringRecord,
+    AcademicPerformanceRecord, or MentoringMeetingLog for a student.
+    Returns (handled: bool, mentoring_form, academic_form, meeting_form).
+    """
+    mentoring_record, _ = MentoringRecord.objects.get_or_create(student=student_profile)
+    action = request.POST.get('mentoring_action', '')
+
+    if request.method == 'POST' and action == 'save_mentoring':
+        mentoring_form = MentoringRecordForm(
+            request.POST,
+            instance=mentoring_record,
+            is_hod_or_admin=is_hod_or_admin,
+        )
+        academic_form = AcademicPerformanceForm()
+        meeting_form = MentoringMeetingLogForm()
+        if mentoring_form.is_valid():
+            rec = mentoring_form.save(commit=False)
+            rec.student = student_profile
+            rec.updated_by = request.user
+            rec.save()
+            messages.success(request, 'Mentoring summary & observations saved successfully.')
+            return True, mentoring_form, academic_form, meeting_form
+        messages.error(request, 'Please correct the errors in the Mentoring Record form.')
+        return False, mentoring_form, academic_form, meeting_form
+
+    if request.method == 'POST' and action == 'add_academic':
+        mentoring_form = MentoringRecordForm(instance=mentoring_record, is_hod_or_admin=is_hod_or_admin)
+        academic_form = AcademicPerformanceForm(request.POST)
+        meeting_form = MentoringMeetingLogForm()
+        if academic_form.is_valid():
+            cd = academic_form.cleaned_data
+            AcademicPerformanceRecord.objects.update_or_create(
+                student=student_profile,
+                semester=cd['semester'],
+                defaults={
+                    'sgpa': cd.get('sgpa'),
+                    'cgpa': cd.get('cgpa'),
+                    'backlogs_atkt': cd.get('backlogs_atkt') or 0,
+                    'attendance_percentage': cd.get('attendance_percentage'),
+                    'remarks': cd.get('remarks', ''),
+                    'updated_by': request.user,
+                },
+            )
+            messages.success(request, f"Academic performance record for {cd['semester']} saved.")
+            return True, mentoring_form, academic_form, meeting_form
+        messages.error(request, 'Please correct the errors in the Academic Performance form.')
+        return False, mentoring_form, academic_form, meeting_form
+
+    if request.method == 'POST' and action == 'add_meeting':
+        mentoring_form = MentoringRecordForm(instance=mentoring_record, is_hod_or_admin=is_hod_or_admin)
+        academic_form = AcademicPerformanceForm()
+        meeting_form = MentoringMeetingLogForm(request.POST)
+        if meeting_form.is_valid():
+            log = meeting_form.save(commit=False)
+            log.student = student_profile
+            log.mentor = request.user
+            log.save()
+            messages.success(request, 'Mentoring meeting log added successfully.')
+            return True, mentoring_form, academic_form, meeting_form
+        messages.error(request, 'Please correct the errors in the Mentoring Meeting Log form.')
+        return False, mentoring_form, academic_form, meeting_form
+
+    return (
+        False,
+        MentoringRecordForm(instance=mentoring_record, is_hod_or_admin=is_hod_or_admin),
+        AcademicPerformanceForm(),
+        MentoringMeetingLogForm(),
+    )
+
+
 @login_required
 @role_required(User.Role.MENTOR, User.Role.CLASS_TEACHER)
 def mentor_student_detail(request, pk):
     """
-    Detailed academic and attendance profile of an assigned student.
-    Strict object-level access control enforced.
+    Detailed academic, full My Profile, mentoring record, performance, meeting logs,
+    and attendance profile of an assigned student. Strict object-level access control.
     """
     student_profile = get_object_or_404(
-        StudentProfile.objects.select_related('user', 'department', 'class_teacher', 'attendance_record'),
-        pk=pk
+        StudentProfile.objects.select_related('user', 'department', 'mentor', 'class_teacher', 'attendance_record'),
+        pk=pk,
     )
 
     if student_profile.mentor != request.user:
         raise PermissionDenied("Access denied. You are not the assigned Mentor for this student.")
 
+    handled, mentoring_form, academic_form, meeting_form = _handle_mentoring_post(
+        request,
+        student_profile,
+        is_hod_or_admin=False,
+    )
+    if handled:
+        return redirect('staff:mentor_student_detail', pk=student_profile.pk)
+
     applications = student_profile.leave_applications.order_by('-created_at')
+    completion_summary = calculate_student_profile_completion(student_profile)
+    academic_performances = student_profile.academic_performances.all()
+    meeting_logs = student_profile.meeting_logs.select_related('mentor').all()
 
     context = {
         'student_profile': student_profile,
         'applications': applications,
         'attendance': getattr(student_profile, 'attendance_record', None),
+        'completion_summary': completion_summary,
+        'mentoring_record': getattr(student_profile, 'mentoring_record', None),
+        'academic_performances': academic_performances,
+        'meeting_logs': meeting_logs,
+        'mentoring_form': mentoring_form,
+        'academic_form': academic_form,
+        'meeting_form': meeting_form,
         'active_section': 'students',
     }
     return render(request, 'staff/mentor/student_detail.html', context)
@@ -691,6 +804,14 @@ def hod_overview(request):
         calendar_qs = calendar_qs.filter(Q(department=dept) | Q(department__isnull=True))
     calendar_events_count = calendar_qs.count()
 
+    # Pending staff registration approvals
+    staff_req_qs = StaffRegistrationRequest.objects.filter(
+        status=StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL
+    )
+    if dept and not request.user.is_superuser:
+        staff_req_qs = staff_req_qs.filter(department=dept)
+    pending_staff_requests_count = staff_req_qs.count()
+
     # Recent pending final reviews
     recent_pending = app_qs.filter(
         status=LeaveApplication.Status.PENDING_HOD
@@ -708,6 +829,7 @@ def hod_overview(request):
         'total_staff': total_staff,
         'low_attendance_count': low_attendance_count,
         'calendar_events_count': calendar_events_count,
+        'pending_staff_requests_count': pending_staff_requests_count,
         'recent_pending': recent_pending,
         'active_section': 'overview',
     }
@@ -944,8 +1066,10 @@ def hod_application_detail(request, pk):
 @role_required(User.Role.HOD)
 def hod_student_management(request):
     """
-    HOD Section 5: Student Management.
-    Complete student roster with filtering, search, attendance percentage, and leave history.
+    HOD / Admin Section 5: Student Management.
+    Complete student directory with search (Name/PRN/Email), filters
+    (Department/Course, Academic Year, Batch, Division/Section, Account Status),
+    pagination, and View/Edit/Deactivate/Restore/Delete actions.
     """
     staff_profile = _get_mentor_profile(request.user)
     dept = staff_profile.department if staff_profile and staff_profile.department else None
@@ -954,7 +1078,7 @@ def hod_student_management(request):
         'user', 'department', 'mentor', 'class_teacher', 'attendance_record'
     ).prefetch_related('leave_applications')
 
-    if dept:
+    if dept and not request.user.is_superuser:
         students = students.filter(department=dept)
 
     search_query = request.GET.get('q', '').strip()
@@ -962,8 +1086,17 @@ def hod_student_management(request):
         students = students.filter(
             Q(roll_number__icontains=search_query) |
             Q(user__first_name__icontains=search_query) |
-            Q(user__last_name__icontains=search_query)
+            Q(user__last_name__icontains=search_query) |
+            Q(user__email__icontains=search_query)
         )
+
+    dept_filter = request.GET.get('department', '').strip()
+    if dept_filter:
+        students = students.filter(department_id=dept_filter)
+
+    year_filter = request.GET.get('academic_year', '').strip()
+    if year_filter:
+        students = students.filter(academic_year__iexact=year_filter)
 
     batch_filter = request.GET.get('batch', '').strip()
     if batch_filter:
@@ -973,19 +1106,41 @@ def hod_student_management(request):
     if section_filter:
         students = students.filter(section__iexact=section_filter)
 
+    status_filter = request.GET.get('status', '').strip()
+    if status_filter == 'active':
+        students = students.filter(user__is_active=True, user__is_deleted=False)
+    elif status_filter == 'inactive':
+        students = students.filter(user__is_active=False, user__is_deleted=False)
+    elif status_filter == 'deleted':
+        students = students.filter(user__is_deleted=True)
+    else:
+        students = students.filter(user__is_deleted=False)
+
     students = students.order_by('roll_number')
+    total_count = students.count()
+
+    paginator = Paginator(students, 15)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     batches = StudentProfile.objects.values_list('batch', flat=True).distinct().order_by('batch')
     sections = StudentProfile.objects.values_list('section', flat=True).distinct().order_by('section')
+    academic_years = StudentProfile.objects.values_list('academic_year', flat=True).distinct().order_by('academic_year')
+    departments = Department.objects.all().order_by('name')
 
     context = {
-        'students': students,
-        'total_count': students.count(),
+        'students': page_obj,
+        'page_obj': page_obj,
+        'total_count': total_count,
+        'departments': departments,
+        'academic_years': academic_years,
         'batches': batches,
         'sections': sections,
         'search_query': search_query,
+        'dept_filter': dept_filter,
+        'year_filter': year_filter,
         'batch_filter': batch_filter,
         'section_filter': section_filter,
+        'status_filter': status_filter,
         'page_heading': 'Student Management Directory',
         'active_section': 'students',
     }
@@ -996,19 +1151,44 @@ def hod_student_management(request):
 @role_required(User.Role.HOD)
 def hod_student_detail(request, pk):
     """
-    HOD view of an individual student's complete profile, attendance standing,
-    and all submitted leave applications.
+    Admin / HOD comprehensive view of a student's complete profile (Sections A-L),
+    mentoring observations/performance/logs (editable), attendance standing, and lifecycle actions.
     """
     student_profile = get_object_or_404(
         StudentProfile.objects.select_related('user', 'department', 'mentor', 'class_teacher', 'attendance_record'),
-        pk=pk
+        pk=pk,
     )
-    applications = student_profile.leave_applications.select_related('student__user').prefetch_related('documents', 'approvals__authority').order_by('-created_at')
+    if not request.user.is_superuser:
+        hod_profile = _get_mentor_profile(request.user)
+        if hod_profile and hod_profile.department and student_profile.department_id != hod_profile.department_id:
+            raise PermissionDenied('You may only inspect students from your assigned department.')
+
+    handled, mentoring_form, academic_form, meeting_form = _handle_mentoring_post(
+        request,
+        student_profile,
+        is_hod_or_admin=True,
+    )
+    if handled:
+        return redirect('staff:hod_student_detail', pk=student_profile.pk)
+
+    applications = student_profile.leave_applications.select_related('student__user').prefetch_related(
+        'documents', 'approvals__authority'
+    ).order_by('-created_at')
+    completion_summary = calculate_student_profile_completion(student_profile)
+    academic_performances = student_profile.academic_performances.all()
+    meeting_logs = student_profile.meeting_logs.select_related('mentor').all()
 
     context = {
         'student_profile': student_profile,
         'applications': applications,
         'attendance': getattr(student_profile, 'attendance_record', None),
+        'completion_summary': completion_summary,
+        'mentoring_record': getattr(student_profile, 'mentoring_record', None),
+        'academic_performances': academic_performances,
+        'meeting_logs': meeting_logs,
+        'mentoring_form': mentoring_form,
+        'academic_form': academic_form,
+        'meeting_form': meeting_form,
         'active_section': 'students',
     }
     return render(request, 'staff/hod/student_detail.html', context)
@@ -1016,28 +1196,128 @@ def hod_student_detail(request, pk):
 
 @login_required
 @role_required(User.Role.HOD)
+def hod_student_edit(request, pk):
+    """Admin / HOD edit page for updating a student's profile & assignments."""
+    student_profile = get_object_or_404(
+        StudentProfile.objects.select_related('user', 'department'),
+        pk=pk,
+    )
+    if not request.user.is_superuser:
+        hod_profile = _get_mentor_profile(request.user)
+        if hod_profile and hod_profile.department and student_profile.department_id != hod_profile.department_id:
+            raise PermissionDenied('You may only edit students from your assigned department.')
+
+    form = AdminStudentEditForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=student_profile,
+    )
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, f"Student profile for {student_profile.roll_number} updated successfully.")
+        return redirect('staff:hod_student_detail', pk=student_profile.pk)
+
+    return render(request, 'staff/hod/student_edit.html', {
+        'student_profile': student_profile,
+        'form': form,
+        'active_section': 'students',
+        'page_heading': f'Edit Student: {student_profile.roll_number}',
+    })
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_student_lifecycle(request, pk, action):
+    """
+    Admin / HOD lifecycle action page (Deactivate / Restore / Retention-Safe Permanent Delete)
+    for a student account, enforcing confirmation & audit trail.
+    """
+    student_profile = get_object_or_404(
+        StudentProfile.objects.select_related('user', 'department'),
+        pk=pk,
+    )
+    if not request.user.is_superuser:
+        hod_profile = _get_mentor_profile(request.user)
+        if hod_profile and hod_profile.department and student_profile.department_id != hod_profile.department_id:
+            raise PermissionDenied('You may only manage students from your assigned department.')
+
+    action_map = {
+        'deactivate': ('DEACTIVATE', 'Deactivate Student Account', deactivate_user_account),
+        'restore': ('RESTORE', 'Restore Student Account', restore_user_account),
+        'delete': ('PERMANENT_DELETE', 'Permanently Delete / Anonymize Student Account', permanently_delete_or_anonymize_account),
+    }
+    if action not in action_map:
+        raise Http404('Unsupported lifecycle action.')
+
+    action_type, page_title, service_fn = action_map[action]
+    form = AccountLifecycleConfirmForm(request.POST or None, action_type=action_type)
+    snapshot = _build_dependent_snapshot(student_profile.user)
+
+    if request.method == 'POST' and form.is_valid():
+        try:
+            service_fn(request.user, student_profile.user, reason=form.cleaned_data.get('reason', ''))
+            messages.success(request, f"{page_title} completed successfully.")
+            return redirect('staff:hod_students')
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, exc.message if hasattr(exc, 'message') else str(exc))
+
+    return render(request, 'staff/hod/account_lifecycle_confirm.html', {
+        'target_kind': 'student',
+        'target_user': student_profile.user,
+        'student_profile': student_profile,
+        'action': action,
+        'action_type': action_type,
+        'page_title': page_title,
+        'form': form,
+        'snapshot': snapshot,
+        'cancel_url_name': 'staff:hod_student_detail',
+        'cancel_pk': student_profile.pk,
+        'active_section': 'students',
+    })
+
+
+@login_required
+@role_required(User.Role.HOD)
 def hod_staff_management(request):
     """
-    HOD Section 6: Staff Management.
-    Directory of faculty members (Mentors & Class Teachers) showing their designations,
-    assigned mentees count, and assigned class students count.
+    HOD / Admin Section 6: Staff Management.
+    Complete directory of staff accounts with photo, Employee ID, Email,
+    Role/Designation, Department, Mobile, Approval Status, Account Status,
+    search, filters, pagination, and management actions.
     """
     staff_profile = _get_mentor_profile(request.user)
     dept = staff_profile.department if staff_profile and staff_profile.department else None
 
     faculty_users = User.objects.filter(
-        role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER]
-    ).select_related('staff_profile__department').annotate(
+        role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD]
+    ).select_related(
+        'staff_profile__department',
+        'staff_registration_request',
+    ).annotate(
         mentee_count=Count('mentored_students', distinct=True),
         class_student_count=Count('class_students', distinct=True),
     )
 
-    if dept:
+    if dept and not request.user.is_superuser:
         faculty_users = faculty_users.filter(staff_profile__department=dept)
 
     role_filter = request.GET.get('role', '').strip()
-    if role_filter in [User.Role.MENTOR, User.Role.CLASS_TEACHER]:
+    if role_filter in [User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD]:
         faculty_users = faculty_users.filter(role=role_filter)
+
+    dept_filter = request.GET.get('department', '').strip()
+    if dept_filter:
+        faculty_users = faculty_users.filter(staff_profile__department_id=dept_filter)
+
+    status_filter = request.GET.get('status', '').strip()
+    if status_filter == 'active':
+        faculty_users = faculty_users.filter(is_active=True, is_deleted=False)
+    elif status_filter == 'inactive':
+        faculty_users = faculty_users.filter(is_active=False, is_deleted=False)
+    elif status_filter == 'deleted':
+        faculty_users = faculty_users.filter(is_deleted=True)
+    else:
+        faculty_users = faculty_users.filter(is_deleted=False)
 
     search_query = request.GET.get('q', '').strip()
     if search_query:
@@ -1045,20 +1325,383 @@ def hod_staff_management(request):
             Q(first_name__icontains=search_query) |
             Q(last_name__icontains=search_query) |
             Q(username__icontains=search_query) |
-            Q(email__icontains=search_query)
+            Q(email__icontains=search_query) |
+            Q(staff_profile__staff_id__icontains=search_query)
         )
 
     faculty_users = faculty_users.order_by('role', 'first_name', 'last_name')
+    total_count = faculty_users.count()
+
+    paginator = Paginator(faculty_users, 15)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    pending_req_qs = StaffRegistrationRequest.objects.filter(
+        status=StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL
+    )
+    if dept and not request.user.is_superuser:
+        pending_req_qs = pending_req_qs.filter(department=dept)
 
     context = {
-        'faculty_members': faculty_users,
-        'total_count': faculty_users.count(),
+        'faculty_members': page_obj,
+        'page_obj': page_obj,
+        'total_count': total_count,
+        'pending_requests_count': pending_req_qs.count(),
+        'departments': Department.objects.all().order_by('name'),
         'role_filter': role_filter,
+        'dept_filter': dept_filter,
+        'status_filter': status_filter,
         'search_query': search_query,
         'page_heading': 'Faculty Staff Management',
         'active_section': 'staff',
     }
     return render(request, 'staff/hod/staff.html', context)
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_staff_detail(request, pk):
+    """Admin / HOD full view of an individual staff member's profile and assignments."""
+    target_user = get_object_or_404(
+        User.objects.select_related('staff_profile__department', 'staff_registration_request'),
+        pk=pk,
+        role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD],
+    )
+    target_profile = getattr(target_user, 'staff_profile', None)
+    if not request.user.is_superuser:
+        hod_profile = _get_mentor_profile(request.user)
+        if hod_profile and hod_profile.department and target_profile and target_profile.department_id != hod_profile.department_id:
+            raise PermissionDenied('You may only view staff from your assigned department.')
+
+    mentored_students = target_user.mentored_students.select_related('user').order_by('roll_number')
+    class_students = target_user.class_students.select_related('user').order_by('roll_number')
+    lifecycle_events = target_user.lifecycle_events.select_related('performed_by').all()[:10]
+
+    return render(request, 'staff/hod/staff_detail.html', {
+        'staff_user': target_user,
+        'staff_profile': target_profile,
+        'mentored_students': mentored_students,
+        'class_students': class_students,
+        'lifecycle_events': lifecycle_events,
+        'active_section': 'staff',
+        'page_heading': f'Staff Profile: {target_user.get_full_name() or target_user.username}',
+    })
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_staff_edit(request, pk):
+    """Admin / HOD edit page for a staff member's account & StaffProfile."""
+    target_user = get_object_or_404(
+        User.objects.select_related('staff_profile__department'),
+        pk=pk,
+        role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD],
+    )
+    target_profile = getattr(target_user, 'staff_profile', None)
+    if not request.user.is_superuser:
+        hod_profile = _get_mentor_profile(request.user)
+        if hod_profile and hod_profile.department and target_profile and target_profile.department_id != hod_profile.department_id:
+            raise PermissionDenied('You may only edit staff from your assigned department.')
+
+    form = AdminStaffEditForm(
+        request.POST or None,
+        request.FILES or None,
+        staff_user=target_user,
+        staff_profile=target_profile,
+    )
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, f"Staff profile for {target_user.get_full_name() or target_user.username} updated successfully.")
+        return redirect('staff:hod_staff_detail', pk=target_user.pk)
+
+    return render(request, 'staff/hod/staff_edit.html', {
+        'staff_user': target_user,
+        'staff_profile': target_profile,
+        'form': form,
+        'active_section': 'staff',
+        'page_heading': f'Edit Staff: {target_user.get_full_name() or target_user.username}',
+    })
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_staff_lifecycle(request, pk, action):
+    """
+    Admin / HOD lifecycle action page (Deactivate / Restore / Retention-Safe Permanent Delete)
+    for a staff account, enforcing self-protection, superuser protection, and audit logging.
+    """
+    target_user = get_object_or_404(
+        User.objects.select_related('staff_profile__department'),
+        pk=pk,
+        role__in=[User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD],
+    )
+    target_profile = getattr(target_user, 'staff_profile', None)
+    if not request.user.is_superuser:
+        hod_profile = _get_mentor_profile(request.user)
+        if hod_profile and hod_profile.department and target_profile and target_profile.department_id != hod_profile.department_id:
+            raise PermissionDenied('You may only manage staff from your assigned department.')
+
+    action_map = {
+        'deactivate': ('DEACTIVATE', 'Deactivate Staff Account', deactivate_user_account),
+        'restore': ('RESTORE', 'Restore Staff Account', restore_user_account),
+        'delete': ('PERMANENT_DELETE', 'Permanently Delete / Anonymize Staff Account', permanently_delete_or_anonymize_account),
+    }
+    if action not in action_map:
+        raise Http404('Unsupported lifecycle action.')
+
+    action_type, page_title, service_fn = action_map[action]
+    form = AccountLifecycleConfirmForm(request.POST or None, action_type=action_type)
+    snapshot = _build_dependent_snapshot(target_user)
+
+    if request.method == 'POST' and form.is_valid():
+        try:
+            service_fn(request.user, target_user, reason=form.cleaned_data.get('reason', ''))
+            messages.success(request, f"{page_title} completed successfully.")
+            return redirect('staff:hod_staff')
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, exc.message if hasattr(exc, 'message') else str(exc))
+
+    return render(request, 'staff/hod/account_lifecycle_confirm.html', {
+        'target_kind': 'staff',
+        'target_user': target_user,
+        'staff_profile': target_profile,
+        'action': action,
+        'action_type': action_type,
+        'page_title': page_title,
+        'form': form,
+        'snapshot': snapshot,
+        'cancel_url_name': 'staff:hod_staff_detail',
+        'cancel_pk': target_user.pk,
+        'active_section': 'staff',
+    })
+
+
+@login_required
+def staff_photo_view(request, pk):
+    """Protected staff profile photograph endpoint for authenticated institutional users."""
+    staff_profile = get_object_or_404(StaffProfile, pk=pk)
+    if not staff_profile.profile_photo or not os.path.exists(staff_profile.profile_photo.path):
+        raise Http404('Staff photograph not found.')
+
+    mime_type, _ = mimetypes.guess_type(staff_profile.profile_photo.path)
+    return FileResponse(
+        open(staff_profile.profile_photo.path, 'rb'),
+        content_type=mime_type or 'image/jpeg',
+    )
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_staff_requests(request):
+    """
+    Admin / HOD Section: Staff Registration Approval Queue & History.
+    Displays email-verified staff applications awaiting approval as well as
+    approved and rejected registration history.
+    """
+    staff_profile = _get_mentor_profile(request.user)
+    dept = staff_profile.department if staff_profile and staff_profile.department else None
+
+    base_qs = StaffRegistrationRequest.objects.select_related('department', 'reviewed_by', 'approved_user')
+    if dept and not request.user.is_superuser:
+        base_qs = base_qs.filter(department=dept)
+
+    pending_requests = base_qs.filter(
+        status=StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL
+    ).order_by('created_at')
+
+    history_requests = base_qs.filter(
+        status__in=[
+            StaffRegistrationRequest.Status.APPROVED,
+            StaffRegistrationRequest.Status.REJECTED,
+        ]
+    ).order_by('-reviewed_at', '-updated_at')
+
+    context = {
+        'pending_requests': pending_requests,
+        'history_requests': history_requests,
+        'pending_count': pending_requests.count(),
+        'role_choices': [
+            (User.Role.MENTOR, 'Mentor'),
+            (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            (User.Role.HOD, 'HOD'),
+        ],
+        'page_heading': 'Staff Registration Approvals',
+        'active_section': 'staff_requests',
+    }
+    return render(request, 'staff/hod/staff_requests.html', context)
+
+
+@login_required
+@role_required(User.Role.HOD)
+def hod_review_staff_request(request, pk):
+    """
+    Processes administrator approval or rejection of a pending StaffRegistrationRequest.
+    - Approval: atomically creates/activates User + StaffProfile with authorized role,
+      dispatches approval email + first-time login OTP via Brevo.
+    - Rejection: records reviewer, timestamp, remarks, and sends safe rejection notification.
+    """
+    if request.method != 'POST':
+        return redirect('staff:hod_staff_requests')
+
+    from accounts.forms import StaffApprovalActionForm, generate_unique_username, split_full_name
+    from accounts.services.brevo_email import send_staff_approval_email, send_staff_rejection_email
+    from accounts.services.otp_service import create_and_send_otp
+
+    staff_profile = _get_mentor_profile(request.user)
+    dept = staff_profile.department if staff_profile and staff_profile.department else None
+
+    form = StaffApprovalActionForm(request.POST)
+    if not form.is_valid():
+        for field, errors in form.errors.items():
+            for err in errors:
+                messages.error(request, err)
+        return redirect('staff:hod_staff_requests')
+
+    action = form.cleaned_data['action']
+    assigned_role = form.cleaned_data.get('assigned_role')
+    remarks = form.cleaned_data['admin_remarks']
+
+    approval_user = None
+    outcome_status = None
+    req_snapshot = None
+
+    with transaction.atomic():
+        staff_req = get_object_or_404(
+            StaffRegistrationRequest.objects.select_for_update().select_related('department'),
+            pk=pk,
+        )
+
+        if dept and not request.user.is_superuser and staff_req.department_id != dept.id:
+            raise PermissionDenied("You are not authorized to review requests outside your department.")
+
+        if staff_req.status != StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL or not staff_req.email_verified:
+            messages.error(request, "This staff registration request is not awaiting administrator approval.")
+            return redirect('staff:hod_staff_requests')
+
+        if action == 'APPROVE':
+            if assigned_role not in (User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD):
+                messages.error(request, "Invalid authorized staff role selected.")
+                return redirect('staff:hod_staff_requests')
+
+            # Prevent duplicate User or StaffProfile records
+            existing_user = User.objects.filter(email__iexact=staff_req.official_email).first()
+            existing_profile_by_id = StaffProfile.objects.filter(staff_id__iexact=staff_req.employee_id).first()
+
+            if existing_user and getattr(staff_req, 'approved_user_id', None) != existing_user.id:
+                messages.error(request, f"A user account with email {staff_req.official_email} already exists.")
+                return redirect('staff:hod_staff_requests')
+
+            if existing_profile_by_id and (not existing_user or existing_profile_by_id.user_id != existing_user.id):
+                messages.error(request, f"Employee ID {staff_req.employee_id} is already assigned to another staff profile.")
+                return redirect('staff:hod_staff_requests')
+
+            first_name, last_name = split_full_name(staff_req.full_name)
+            is_staff_flag = assigned_role == User.Role.HOD
+
+            if existing_user is None:
+                username = generate_unique_username(staff_req.official_email)
+                approval_user = User(
+                    username=username,
+                    email=staff_req.official_email,
+                    first_name=first_name,
+                    last_name=last_name,
+                    role=assigned_role,
+                    is_active=True,
+                    is_password_set=False,
+                    is_staff=is_staff_flag,
+                    is_superuser=False,
+                )
+                approval_user.set_unusable_password()
+                approval_user.save()
+            else:
+                approval_user = existing_user
+                approval_user.first_name = first_name
+                approval_user.last_name = last_name
+                approval_user.role = assigned_role
+                approval_user.is_active = True
+                approval_user.is_staff = is_staff_flag
+                approval_user.save()
+
+            designation_label = (
+                'Professor & HOD' if assigned_role == User.Role.HOD
+                else ('Assistant Professor & Class Teacher' if assigned_role == User.Role.CLASS_TEACHER
+                      else 'Assistant Professor & Mentor')
+            )
+
+            profile, created = StaffProfile.objects.get_or_create(
+                user=approval_user,
+                defaults={
+                    'department': staff_req.department,
+                    'staff_id': staff_req.employee_id,
+                    'designation': designation_label,
+                    'mobile_number': staff_req.mobile_number,
+                },
+            )
+            if not created:
+                profile.department = staff_req.department
+                profile.staff_id = staff_req.employee_id
+                profile.designation = designation_label
+                profile.mobile_number = staff_req.mobile_number
+                profile.save()
+
+            staff_req.status = StaffRegistrationRequest.Status.APPROVED
+            staff_req.admin_remarks = remarks
+            staff_req.reviewed_by = request.user
+            staff_req.reviewed_at = timezone.now()
+            staff_req.approved_user = approval_user
+            staff_req.save()
+            outcome_status = 'APPROVED'
+            req_snapshot = staff_req
+        else:
+            staff_req.status = StaffRegistrationRequest.Status.REJECTED
+            staff_req.admin_remarks = remarks
+            staff_req.reviewed_by = request.user
+            staff_req.reviewed_at = timezone.now()
+            staff_req.save()
+            outcome_status = 'REJECTED'
+            req_snapshot = staff_req
+
+    if outcome_status == 'APPROVED' and approval_user:
+        role_display = approval_user.get_role_display()
+        email_ok, email_err = send_staff_approval_email(
+            recipient_email=approval_user.email,
+            full_name=req_snapshot.full_name,
+            assigned_role_display=role_display,
+        )
+        otp_ok, otp_msg, _ = create_and_send_otp(
+            email=approval_user.email,
+            purpose=EmailOTP.Purpose.FIRST_LOGIN,
+            user=approval_user,
+            ip_address=request.META.get('REMOTE_ADDR'),
+        )
+        if email_ok and otp_ok:
+            messages.success(
+                request,
+                f"Staff registration for {req_snapshot.full_name} approved as {role_display}. "
+                f"Approval notice and first-time login OTP sent to {approval_user.email}."
+            )
+        else:
+            messages.warning(
+                request,
+                f"Staff registration approved as {role_display}, but email delivery reported an issue: {email_err or otp_msg}"
+            )
+    elif outcome_status == 'REJECTED' and req_snapshot:
+        rej_ok, rej_err = send_staff_rejection_email(
+            recipient_email=req_snapshot.official_email,
+            full_name=req_snapshot.full_name,
+            remarks=remarks,
+        )
+        if rej_ok:
+            messages.warning(
+                request,
+                f"Staff registration for {req_snapshot.full_name} has been rejected and notification email sent."
+            )
+        else:
+            messages.warning(
+                request,
+                f"Staff registration for {req_snapshot.full_name} has been rejected (email notice issue: {rej_err})."
+            )
+
+    return redirect('staff:hod_staff_requests')
 
 
 @login_required
@@ -1120,11 +1763,17 @@ def hod_assign_staff(request):
     form = StaffAssignmentForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         count, atype = form.execute_assignment()
-        role_label = 'Mentor' if atype == 'MENTOR' else 'Class Teacher'
-        messages.success(
-            request,
-            f"Successfully updated {role_label} assignments for {count} student profile(s)."
-        )
+        if atype == 'HOD':
+            messages.success(
+                request,
+                f"Successfully assigned HOD to department {form.cleaned_data['department'].name}."
+            )
+        else:
+            role_label = 'Mentor' if atype == 'MENTOR' else 'Class Teacher'
+            messages.success(
+                request,
+                f"Successfully updated {role_label} assignments for {count} student profile(s)."
+            )
         return redirect('staff:hod_staff')
 
     context = {

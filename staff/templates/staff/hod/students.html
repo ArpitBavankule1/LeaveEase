@@ -8,45 +8,74 @@
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div>
             <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
-                Department Enrolled Student Directory
+                Student Profile &amp; Account Management
             </h2>
             <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
-                Complete academic roster including assigned mentors, class teachers, attendance rates, and leave volume.
+                Search, inspect, edit, deactivate, restore, or retention-archive enrolled student accounts.
             </p>
         </div>
         <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
-            {{ total_count }} Enrolled Students
+            {{ total_count }} Students Found
         </span>
     </div>
 
-    <!-- Filter Bar -->
-    <form method="get" action="" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
-        <div style="flex: 1; min-width: 200px;">
-            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search by Name or Roll No</label>
-            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. 263101, Smith..." class="form-input" style="width: 100%;">
+    <!-- Search & Filter Bar (Pure HTML Form) -->
+    <form method="get" action="" style="margin-top: 16px; display: grid; grid-template-columns: 2fr repeat(5, 1fr) auto; gap: 10px; align-items: end;">
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search Name, PRN/Roll No, or Email</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. 263101, Arpit, @asmedu.org..." class="form-input">
         </div>
-        <div style="width: 150px;">
-            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Batch</label>
-            <select name="batch" class="form-select" style="width: 100%;">
-                <option value="">All Batches</option>
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Course / Dept</label>
+            <select name="department" class="form-select">
+                <option value="">All Courses</option>
+                {% for d in departments %}
+                    <option value="{{ d.pk }}" {% if dept_filter == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Academic Year</label>
+            <select name="academic_year" class="form-select">
+                <option value="">All Years</option>
+                {% for y in academic_years %}
+                    {% if y %}
+                    <option value="{{ y }}" {% if year_filter == y %}selected{% endif %}>{{ y }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Division</label>
+            <select name="section" class="form-select">
+                <option value="">All</option>
+                {% for s in sections %}
+                    <option value="{{ s }}" {% if section_filter == s %}selected{% endif %}>Div {{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Batch</label>
+            <select name="batch" class="form-select">
+                <option value="">All</option>
                 {% for b in batches %}
                     <option value="{{ b }}" {% if batch_filter == b %}selected{% endif %}>{{ b }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div style="width: 140px;">
-            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Section</label>
-            <select name="section" class="form-select" style="width: 100%;">
-                <option value="">All Sections</option>
-                {% for s in sections %}
-                    <option value="{{ s }}" {% if section_filter == s %}selected{% endif %}>Section {{ s }}</option>
-                {% endfor %}
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Status</label>
+            <select name="status" class="form-select">
+                <option value="" {% if not status_filter %}selected{% endif %}>Active &amp; Deactivated</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+                <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Deactivated</option>
+                <option value="deleted" {% if status_filter == 'deleted' %}selected{% endif %}>Removed / Archived</option>
             </select>
         </div>
-        <div>
+        <div style="display: flex; gap: 6px;">
             <button type="submit" class="btn btn--primary">Filter</button>
-            {% if search_query or batch_filter or section_filter %}
-                <a href="{% url 'staff:hod_students' %}" class="btn btn--outline" style="margin-left: 6px;">Clear</a>
+            {% if search_query or dept_filter or year_filter or batch_filter or section_filter or status_filter %}
+                <a href="{% url 'staff:hod_students' %}" class="btn btn--outline">Clear</a>
             {% endif %}
         </div>
     </form>
@@ -54,61 +83,87 @@
 
 {% if students %}
 <div class="card">
-    <div class="table-responsive">
-        <table class="data-table">
+    <div class="table-wrapper">
+        <table>
             <thead>
                 <tr>
-                    <th>Roll Number</th>
-                    <th>Student Full Name</th>
-                    <th>Batch</th>
-                    <th>Section</th>
-                    <th>WhatsApp Contact</th>
-                    <th>Assigned Mentor</th>
-                    <th>Assigned Class Teacher</th>
-                    <th>Attendance</th>
-                    <th>Total Leaves</th>
-                    <th>Action</th>
+                    <th>Photo</th>
+                    <th>Full Name</th>
+                    <th>PRN / Roll No</th>
+                    <th>Email</th>
+                    <th>Course</th>
+                    <th>Year / Div / Batch</th>
+                    <th>Mobile</th>
+                    <th>Account Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for st in students %}
                 <tr>
+                    <td>
+                        <div class="profile-avatar profile-avatar--sm">
+                            {% if st.profile_photo %}
+                                <img src="{% url 'students:student_photo' st.pk %}" alt="Photo">
+                            {% else %}
+                                {{ st.user.first_name|slice:":1"|default:"S"|upper }}
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td><strong>{{ st.user.get_full_name|default:st.user.username }}</strong></td>
                     <td><code>{{ st.roll_number }}</code></td>
-                    <td><strong>{{ st.user.get_full_name }}</strong></td>
-                    <td>{{ st.batch }}</td>
-                    <td>Section {{ st.section }}</td>
+                    <td><small>{{ st.user.email|default:"N/A" }}</small></td>
+                    <td>{{ st.department.code }}</td>
+                    <td>
+                        <small>
+                            {{ st.academic_year|default:"-" }} &bull;
+                            Div {{ st.section }} &bull;
+                            {{ st.batch }}
+                        </small>
+                    </td>
                     <td>{{ st.whatsapp_number }}</td>
                     <td>
-                        <small>{{ st.mentor.get_full_name|default:"Not Assigned" }}</small>
-                    </td>
-                    <td>
-                        <small>{{ st.class_teacher.get_full_name|default:"Not Assigned" }}</small>
-                    </td>
-                    <td>
-                        {% if st.attendance_record %}
-                            <span style="font-weight: 700; color: {% if st.attendance_record.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
-                                {{ st.attendance_record.percentage }}%
-                            </span>
-                            {% if st.attendance_record.is_low_attendance %}
-                                <span class="badge badge--rejected" style="font-size: 0.65rem; margin-left: 4px;">&lt;75%</span>
-                            {% endif %}
+                        {% if st.user.is_deleted %}
+                            <span class="badge badge--rejected">Removed</span>
+                        {% elif st.user.is_active %}
+                            <span class="badge badge--approved">Active</span>
                         {% else %}
-                            <span style="color: var(--color-gray-500); font-size: 0.85rem;">N/A</span>
+                            <span class="badge badge--inactive">Deactivated</span>
                         {% endif %}
                     </td>
                     <td>
-                        <span class="badge badge--info">{{ st.leave_applications.count }}</span>
-                    </td>
-                    <td>
-                        <a href="{% url 'staff:hod_student_detail' st.pk %}" class="btn btn--outline btn--sm">
-                            View Profile
-                        </a>
+                        <div class="action-bar">
+                            <a href="{% url 'staff:hod_student_detail' st.pk %}" class="btn btn--outline btn--sm">View</a>
+                            {% if not st.user.is_deleted %}
+                                <a href="{% url 'staff:hod_student_edit' st.pk %}" class="btn btn--outline btn--sm">Edit</a>
+                                {% if st.user.is_active %}
+                                    <a href="{% url 'staff:hod_student_lifecycle' st.pk 'deactivate' %}" class="btn btn--secondary btn--sm">Deactivate</a>
+                                {% else %}
+                                    <a href="{% url 'staff:hod_student_lifecycle' st.pk 'restore' %}" class="btn btn--success btn--sm">Restore</a>
+                                {% endif %}
+                                <a href="{% url 'staff:hod_student_lifecycle' st.pk 'delete' %}" class="btn btn--danger btn--sm">Delete</a>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="pagination-bar">
+        <span>Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ total_count }} total students)</span>
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}&q={{ search_query }}&department={{ dept_filter }}&academic_year={{ year_filter }}&batch={{ batch_filter }}&section={{ section_filter }}&status={{ status_filter }}" class="btn btn--outline btn--sm">&larr; Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}&q={{ search_query }}&department={{ dept_filter }}&academic_year={{ year_filter }}&batch={{ batch_filter }}&section={{ section_filter }}&status={{ status_filter }}" class="btn btn--outline btn--sm">Next &rarr;</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 </div>
 {% else %}
 <div class="card" style="text-align: center; padding: 48px 24px; color: var(--color-gray-500);">
@@ -116,4 +171,3 @@
 </div>
 {% endif %}
 {% endblock %}
-

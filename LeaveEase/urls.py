@@ -6,9 +6,11 @@ Routes top-level URLs to each modular application.
 
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 from accounts import views as account_views
 
 urlpatterns = [
+    path('favicon.ico', RedirectView.as_view(url='/static/images/asm_logo.png', permanent=False)),
     path('admin/', admin.site.urls),
 
     # 7 Modular Applications

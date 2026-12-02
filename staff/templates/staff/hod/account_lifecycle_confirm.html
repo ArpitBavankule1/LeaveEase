@@ -1,0 +1,86 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}{{ page_title }} – LeaveEase{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url cancel_url_name cancel_pk %}" class="btn btn--outline btn--sm">&larr; Back to Profile</a>
+</div>
+
+<div class="section-card" style="max-width: 720px;">
+    <div class="section-card__header">
+        <h3 class="section-card__title">{{ page_title }}</h3>
+        {% if action_type == 'PERMANENT_DELETE' %}
+            <span class="badge badge--rejected">Retention-Safe Removal</span>
+        {% elif action_type == 'DEACTIVATE' %}
+            <span class="badge badge--pending">Soft Suspension</span>
+        {% else %}
+            <span class="badge badge--approved">Account Restoration</span>
+        {% endif %}
+    </div>
+
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
+        <p style="margin: 0 0 6px 0;">
+            <strong>Target Account:</strong>
+            {{ target_user.get_full_name|default:target_user.username }}
+            ({{ target_user.get_role_display }} &bull; {{ target_user.email|default:target_user.username }})
+        </p>
+        {% if student_profile %}
+            <p style="margin: 0 0 6px 0;"><strong>Roll / PRN Number:</strong> <code>{{ student_profile.roll_number }}</code></p>
+        {% elif staff_profile %}
+            <p style="margin: 0 0 6px 0;"><strong>Employee ID:</strong> <code>{{ staff_profile.staff_id|default:"N/A" }}</code></p>
+        {% endif %}
+        <p style="margin: 0; font-size: 0.86rem; color: #475569;">
+            <strong>Preserved Institutional Records:</strong>
+            {{ snapshot.leave_applications }} Leave Applications,
+            {{ snapshot.approvals_recorded }} Approvals Recorded,
+            {{ snapshot.daily_attendance_rows }} Daily Attendance Entries,
+            {{ snapshot.mentoring_meetings_as_student|add:snapshot.mentoring_meetings_as_mentor }} Mentoring Logs,
+            {{ snapshot.academic_performance_rows }} Academic Performance Rows.
+        </p>
+    </div>
+
+    {% if action_type == 'PERMANENT_DELETE' %}
+        <div class="portal-notice" style="background: #fef2f2; border-left-color: #dc2626; color: #7f1d1d;">
+            <strong>Retention Policy Notice:</strong> Confirming this action permanently disables login access and scrubs direct contact PII, while strictly preserving historical leave applications, approval audit trails, attendance logs, and mentoring records. This action cannot be undone.
+        </div>
+    {% elif action_type == 'DEACTIVATE' %}
+        <div class="portal-notice portal-notice--navy">
+            Deactivating suspends login access while keeping all profile data and institutional history intact. You can restore the account at any time.
+        </div>
+    {% endif %}
+
+    <form method="post" action="" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <ul class="non-field-errors">{{ form.non_field_errors }}</ul>
+        {% endif %}
+
+        <div class="form-group">
+            <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+            {{ form.reason }}
+            {{ form.reason.errors }}
+        </div>
+
+        {% if action_type == 'PERMANENT_DELETE' %}
+        <div class="form-group">
+            <label for="{{ form.confirm_phrase.id_for_label }}">Type <code>DELETE</code> to confirm permanent removal <span class="portal-req">*</span></label>
+            {{ form.confirm_phrase }}
+            {{ form.confirm_phrase.errors }}
+        </div>
+        {% endif %}
+
+        <div class="action-bar" style="justify-content: flex-end; margin-top: 16px;">
+            <a href="{% url cancel_url_name cancel_pk %}" class="btn btn--secondary">Cancel</a>
+            {% if action_type == 'PERMANENT_DELETE' %}
+                <button type="submit" class="btn btn--danger">Confirm Permanent Delete / Anonymize</button>
+            {% elif action_type == 'DEACTIVATE' %}
+                <button type="submit" class="btn btn--primary">Confirm Deactivate Account</button>
+            {% else %}
+                <button type="submit" class="btn btn--success">Confirm Restore Account</button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

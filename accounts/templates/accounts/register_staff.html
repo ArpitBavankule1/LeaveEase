@@ -1,29 +1,31 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Faculty &amp; Staff Registration – LeaveEase | ASM Group of Institutes{% endblock %}
+{% block title %}Create Your Staff Account – LeaveEase | ASM Institution{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/portal_auth.css' %}">
+{% endblock %}
 
 {% block body %}
-<div class="auth-page">
-    <div class="auth-card" style="max-width: 600px;">
-        <!-- ASM Official Logo & LeaveEase Branding -->
-        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
-            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
-                <a href="{% url 'core:home' %}" title="LeaveEase Home">
-                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 85px; width: auto; object-fit: contain;">
+<div class="portal-auth-page">
+    <div class="portal-card">
+        <div class="portal-brand">
+            <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                <img src="{% static 'images/asm_logo.png' %}" alt="ASM Institution" class="portal-brand__logo">
+            </a>
+            <div class="portal-brand__org">A Project by ASM Institution</div>
+            <div class="portal-brand__wordmark">
+                <a href="{% url 'core:home' %}" style="text-decoration: none; color: inherit;">
+                    Leave<span>Ease</span>
                 </a>
             </div>
-            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
-                Audyogik Shikshan Mandal (ASM Group)
-            </div>
-            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.75rem; letter-spacing: -0.5px;">
-                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
-                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
-                </a> &bull; Faculty / Staff Provisioning
-            </h1>
-            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
-                Official Faculty &amp; Staff Portal &bull; ASM Institutions
-            </p>
+            <p class="portal-brand__system">College Leave Application Management System</p>
+            <h1 class="portal-page-title">Create Your Staff Account</h1>
+        </div>
+
+        <div class="portal-notice portal-notice--navy">
+            <strong>Administrator Approval Required:</strong> Staff accounts require email verification and administrator approval before dashboard access is granted.
         </div>
 
         {% if messages %}
@@ -34,39 +36,184 @@
         </ul>
         {% endif %}
 
-        {% if not user.is_authenticated or not user.is_hod %}
-        <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 22px 20px; text-align: center; margin-bottom: 22px;">
-            <div style="font-size: 2.2rem; margin-bottom: 8px;">&#128274;</div>
-            <h2 style="font-size: 1.15rem; font-weight: 700; color: #991b1b; margin: 0 0 8px 0;">
-                Administrative Provisioning Required
-            </h2>
-            <p style="font-size: 0.88rem; color: #4b5563; line-height: 1.5; margin: 0 0 14px 0;">
-                Staff and Faculty accounts cannot be registered publicly. Accounts are provisioned exclusively by the Department Head (HOD) or Administrator.
-            </p>
-            <div style="background-color: #ffffff; border: 1px dashed #ef4444; border-radius: 6px; padding: 10px 14px; font-size: 0.82rem; color: #7f1d1d; margin-bottom: 16px;">
-                Faculty members receive an official activation OTP via Brevo once provisioned by their HOD.
-            </div>
-            <a href="{% url 'accounts:login' %}" class="btn btn--primary" style="display: inline-block; padding: 10px 22px; font-weight: 700; font-size: 0.92rem; text-decoration: none;">
-                Go to Login Page &rarr;
-            </a>
-        </div>
-        {% else %}
-        <!-- If HOD is logged in, link to HOD staff creation -->
-        <div style="text-align: center; padding: 20px 0;">
-            <p style="font-size: 0.95rem; color: var(--color-gray-700); margin-bottom: 16px;">
-                As Department HOD, you can provision faculty accounts from your Staff Management dashboard.
-            </p>
-            <a href="{% url 'staff:hod_create_staff' %}" class="btn btn--primary" style="padding: 11px 22px; font-weight: 700;">
-                Open HOD Staff Creation Portal &rarr;
-            </a>
-        </div>
+        {% if form.non_field_errors %}
+        <ul class="non-field-errors">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
         {% endif %}
 
-        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
-            <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
-                <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
-            </a>
+        <form method="post" action="{% url 'accounts:register_staff' %}">
+            {% csrf_token %}
+
+            <!-- 1-3. PERSONAL INFORMATION -->
+            <div class="portal-section">
+                <h2 class="portal-section__title">
+                    <span class="portal-section__badge portal-section__badge--green">1</span> Personal Information
+                </h2>
+
+                <div class="form-group">
+                    <label for="id_staff_member">Select Staff Name <span class="portal-req">*</span></label>
+                    {{ form.staff_member }}
+                    <span class="portal-help">Select your name to automatically fill your Official Email and Mobile Number, or choose "Other Staff" to enter manually.</span>
+                    {% if form.staff_member.errors %}
+                    <ul class="errorlist">{% for err in form.staff_member.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label for="id_full_name">Full Name <span class="portal-req">*</span></label>
+                    {{ form.full_name }}
+                    <ul class="errorlist" id="staff-name-live-error" style="display: none;"></ul>
+                    {% if form.full_name.errors %}
+                    <ul class="errorlist">{% for err in form.full_name.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+
+                <div class="portal-grid-2">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_official_email">Official College Email <span class="portal-req">*</span></label>
+                        {{ form.official_email }}
+                        {% if form.official_email.errors %}
+                        <ul class="errorlist">{% for err in form.official_email.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_employee_id">Employee ID <span class="portal-req">*</span></label>
+                        {{ form.employee_id }}
+                        <span class="portal-help">Unique ASM Institution employee identifier.</span>
+                        {% if form.employee_id.errors %}
+                        <ul class="errorlist">{% for err in form.employee_id.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4-6. PROFESSIONAL INFORMATION -->
+            <div class="portal-section">
+                <h2 class="portal-section__title">
+                    <span class="portal-section__badge portal-section__badge--green">2</span> Professional Information
+                </h2>
+                <div class="portal-grid-2" style="margin-bottom: 16px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_requested_role">Designation / Requested Role <span class="portal-req">*</span></label>
+                        {{ form.requested_role }}
+                        <span class="portal-help">Subject to administrator verification before granting access.</span>
+                        {% if form.requested_role.errors %}
+                        <ul class="errorlist">{% for err in form.requested_role.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="id_department">Department <span class="portal-req">*</span></label>
+                        {{ form.department }}
+                        {% if form.department.errors %}
+                        <ul class="errorlist">{% for err in form.department.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="id_mobile_number">Mobile Number (Optional)</label>
+                    {{ form.mobile_number }}
+                    <span class="portal-help">Enter a 10-digit Indian mobile number if provided.</span>
+                    {% if form.mobile_number.errors %}
+                    <ul class="errorlist">{% for err in form.mobile_number.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 7-8. INSTITUTION & TERMS -->
+            <div class="portal-section">
+                <h2 class="portal-section__title">
+                    <span class="portal-section__badge portal-section__badge--green">3</span> Institution
+                </h2>
+                <div class="form-group">
+                    <label for="id_institution">Institution</label>
+                    {{ form.institution }}
+                </div>
+
+                <div class="portal-terms-box">
+                    <label class="portal-terms-label" for="id_terms_accepted">
+                        {{ form.terms_accepted }}
+                        <span>
+                            I agree to the Terms and Conditions and acknowledge that staff privileges at <strong>ASM Institution</strong> require administrator approval. <span class="portal-req">*</span>
+                        </span>
+                    </label>
+                    {% if form.terms_accepted.errors %}
+                    <ul class="errorlist" style="margin-top: 6px;">{% for err in form.terms_accepted.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </div>
+            </div>
+
+            <button type="submit" class="portal-btn-green portal-btn-block">
+                Submit Staff Registration &amp; Verify Email OTP &rarr;
+            </button>
+        </form>
+
+        <div class="portal-footer">
+            <p>
+                Registering as a student?
+                <a href="{% url 'accounts:register_student' %}" style="color: #0f2b4c;">Create Your Student Account &rarr;</a>
+            </p>
+            <p>
+                Already approved? <a href="{% url 'accounts:login' %}" style="color: #0f2b4c;">Login to LeaveEase</a>
+            </p>
+            <p style="margin-top: 12px; margin-bottom: 0;">
+                <a href="{% url 'core:home' %}" style="color: #0f2b4c;">&#8592; Return to Home Page</a>
+            </p>
         </div>
     </div>
 </div>
+{{ staff_directory|json_script:"staff-directory-data" }}
+<script>
+(function () {
+    var dataEl = document.getElementById('staff-directory-data');
+    var selectEl = document.getElementById('id_staff_member');
+    var nameInput = document.getElementById('id_full_name');
+    var emailInput = document.getElementById('id_official_email');
+    var mobileInput = document.getElementById('id_mobile_number');
+    if (!dataEl || !selectEl) return;
+
+    var directory = JSON.parse(dataEl.textContent || '{}');
+    function applySelection() {
+        var key = selectEl.value;
+        if (key && directory[key]) {
+            var info = directory[key];
+            if (nameInput) nameInput.value = info.full_name || '';
+            if (emailInput) emailInput.value = info.email || '';
+            if (mobileInput) mobileInput.value = info.mobile || '';
+        } else if (key === 'other') {
+            if (nameInput) { nameInput.value = ''; nameInput.focus(); }
+            if (emailInput) emailInput.value = '';
+            if (mobileInput) mobileInput.value = '';
+        }
+    }
+    selectEl.addEventListener('change', applySelection);
+
+    var staffNameErr = document.getElementById('staff-name-live-error');
+    if (nameInput && staffNameErr) {
+        nameInput.addEventListener('input', function () {
+            var val = nameInput.value;
+            if (/\d/.test(val)) {
+                nameInput.setCustomValidity('Full Name must contain characters only; numbers are not allowed.');
+                staffNameErr.innerHTML = '<li>Full Name must contain characters only; numbers are not allowed.</li>';
+                staffNameErr.style.display = 'block';
+            } else {
+                nameInput.setCustomValidity('');
+                staffNameErr.innerHTML = '';
+                staffNameErr.style.display = 'none';
+            }
+        });
+    }
+    if (mobileInput) {
+        mobileInput.addEventListener('input', function () {
+            var cleaned = mobileInput.value.replace(/\D+/g, '').slice(0, 10);
+            if (mobileInput.value !== cleaned) {
+                mobileInput.value = cleaned;
+            }
+        });
+    }
+})();
+</script>
 {% endblock %}

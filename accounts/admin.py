@@ -7,7 +7,7 @@ Admin configuration for custom User and Department models.
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import Department, User
+from .models import AccountLifecycleAudit, Department, EmailOTP, StaffRegistrationRequest, User
 
 
 @admin.register(User)
@@ -29,3 +29,31 @@ class UserAdmin(BaseUserAdmin):
 class DepartmentAdmin(admin.ModelAdmin):
     list_display = ('name', 'code', 'created_at')
     search_fields = ('name', 'code')
+
+
+@admin.register(StaffRegistrationRequest)
+class StaffRegistrationRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        'full_name', 'official_email', 'employee_id',
+        'requested_role', 'department', 'status',
+        'email_verified', 'reviewed_by', 'created_at',
+    )
+    list_filter = ('status', 'requested_role', 'department', 'email_verified')
+    search_fields = ('full_name', 'official_email', 'employee_id')
+    readonly_fields = ('created_at', 'updated_at', 'reviewed_at')
+
+
+@admin.register(EmailOTP)
+class EmailOTPAdmin(admin.ModelAdmin):
+    list_display = ('email', 'purpose', 'attempts', 'is_used', 'expires_at', 'created_at')
+    list_filter = ('purpose', 'is_used')
+    search_fields = ('email',)
+    readonly_fields = ('otp_hash', 'created_at', 'used_at')
+
+
+@admin.register(AccountLifecycleAudit)
+class AccountLifecycleAuditAdmin(admin.ModelAdmin):
+    list_display = ('action', 'target_username_snapshot', 'target_email_snapshot', 'target_role', 'performed_by', 'created_at')
+    list_filter = ('action', 'target_role', 'created_at')
+    search_fields = ('target_username_snapshot', 'target_email_snapshot', 'reason')
+    readonly_fields = ('created_at', 'dependent_records_snapshot')

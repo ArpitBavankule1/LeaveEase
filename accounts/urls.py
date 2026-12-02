@@ -28,6 +28,7 @@ urlpatterns = [
     # Registration shortcut links
     path('register/student/', views.register_student, name='register_student'),
     path('register/staff/', views.register_staff, name='register_staff'),
+    path('register/staff/verify-otp/', views.verify_staff_otp_view, name='verify_staff_otp'),
 
     # Password Management
     path('set-password/', views.set_password_view, name='set_password'),

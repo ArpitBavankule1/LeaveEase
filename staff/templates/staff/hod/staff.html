@@ -8,43 +8,65 @@
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div>
             <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0 0 4px 0;">
-                Department Faculty Directory
+                Staff Profile &amp; Account Management
             </h2>
             <p style="color: var(--color-gray-500); font-size: 0.85rem; margin: 0;">
-                Overview of Mentors (Stage 1) and Class Teachers (Stage 2) with assigned student counts.
+                Manage faculty authorities, review registration approvals, update staff profiles, or control account access.
             </p>
         </div>
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <a href="{% url 'staff:hod_create_staff' %}" class="btn btn--primary" style="padding: 8px 16px; font-size: 0.88rem; text-decoration: none;">
+            <a href="{% url 'staff:hod_staff_requests' %}" class="btn btn--success btn--sm">
+                &#10004; Staff Approvals {% if pending_requests_count %}({{ pending_requests_count }}){% endif %}
+            </a>
+            <a href="{% url 'staff:hod_create_staff' %}" class="btn btn--primary btn--sm">
                 + Add Faculty Member
             </a>
-            <a href="{% url 'staff:hod_assign_staff' %}" class="btn btn--outline" style="padding: 8px 16px; font-size: 0.88rem; text-decoration: none;">
+            <a href="{% url 'staff:hod_assign_staff' %}" class="btn btn--outline btn--sm">
                 &#9881; Assign Responsibilities
             </a>
             <span class="badge badge--primary" style="font-size: 0.9rem; padding: 6px 14px;">
-                {{ total_count }} Faculty Members
+                {{ total_count }} Staff Members
             </span>
         </div>
     </div>
 
-    <!-- Filter Form -->
-    <form method="get" action="" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
-        <div style="flex: 1; min-width: 200px;">
-            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search Faculty</label>
-            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. Dr. Jane, username..." class="form-input" style="width: 100%;">
+    <!-- Search & Filter Form (Pure HTML) -->
+    <form method="get" action="" style="margin-top: 16px; display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 10px; align-items: end;">
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Search Name, Employee ID, or Email</label>
+            <input type="text" name="q" value="{{ search_query }}" placeholder="e.g. Deshkar, FAC-01, @asmedu.org..." class="form-input">
         </div>
-        <div style="width: 180px;">
-            <label style="font-size: 0.8rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Authority Role</label>
-            <select name="role" class="form-select" style="width: 100%;">
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Role</label>
+            <select name="role" class="form-select">
                 <option value="">All Roles</option>
                 <option value="MENTOR" {% if role_filter == 'MENTOR' %}selected{% endif %}>Mentor</option>
                 <option value="CLASS_TEACHER" {% if role_filter == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
+                <option value="HOD" {% if role_filter == 'HOD' %}selected{% endif %}>HOD</option>
             </select>
         </div>
         <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Department</label>
+            <select name="department" class="form-select">
+                <option value="">All Departments</option>
+                {% for d in departments %}
+                    <option value="{{ d.pk }}" {% if dept_filter == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size: 0.78rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 4px; display: block;">Account Status</label>
+            <select name="status" class="form-select">
+                <option value="" {% if not status_filter %}selected{% endif %}>Active &amp; Deactivated</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+                <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Deactivated</option>
+                <option value="deleted" {% if status_filter == 'deleted' %}selected{% endif %}>Removed / Archived</option>
+            </select>
+        </div>
+        <div style="display: flex; gap: 6px;">
             <button type="submit" class="btn btn--primary">Filter</button>
-            {% if search_query or role_filter %}
-                <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline" style="margin-left: 6px;">Clear</a>
+            {% if search_query or role_filter or dept_filter or status_filter %}
+                <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline">Clear</a>
             {% endif %}
         </div>
     </form>
@@ -52,56 +74,103 @@
 
 {% if faculty_members %}
 <div class="card">
-    <div class="table-responsive">
-        <table class="data-table">
+    <div class="table-wrapper">
+        <table>
             <thead>
                 <tr>
-                    <th>Faculty Name</th>
-                    <th>Username</th>
-                    <th>Email Address</th>
-                    <th>Role</th>
-                    <th>Designation</th>
+                    <th>Photo</th>
+                    <th>Full Name</th>
+                    <th>Employee ID</th>
+                    <th>Email</th>
+                    <th>Designation &amp; Role</th>
                     <th>Department</th>
-                    <th>Staff ID</th>
-                    <th>Assigned Mentees</th>
-                    <th>Assigned Class Students</th>
+                    <th>Mobile</th>
+                    <th>Approval Status</th>
+                    <th>Account Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for f in faculty_members %}
                 <tr>
-                    <td><strong>{{ f.get_full_name|default:f.username }}</strong></td>
-                    <td><code>{{ f.username }}</code></td>
-                    <td>{{ f.email|default:"Not Provided" }}</td>
+                    <td>
+                        <div class="profile-avatar profile-avatar--sm">
+                            {% if f.staff_profile and f.staff_profile.profile_photo %}
+                                <img src="{% url 'staff:staff_photo' f.staff_profile.pk %}" alt="Photo">
+                            {% else %}
+                                {{ f.first_name|slice:":1"|default:"F"|upper }}
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <strong>{{ f.get_full_name|default:f.username }}</strong>
+                        <br><small style="color: #64748b;">{{ f.mentee_count }} mentees &bull; {{ f.class_student_count }} class</small>
+                    </td>
+                    <td><code>{{ f.staff_profile.staff_id|default:"-" }}</code></td>
+                    <td><small>{{ f.email|default:"Not Provided" }}</small></td>
                     <td>
                         {% if f.role == 'MENTOR' %}
                             <span class="badge badge--info">Mentor</span>
                         {% elif f.role == 'CLASS_TEACHER' %}
                             <span class="badge badge--primary">Class Teacher</span>
                         {% else %}
-                            <span class="badge">{{ f.get_role_display }}</span>
+                            <span class="badge badge--approved">{{ f.get_role_display }}</span>
+                        {% endif %}
+                        <br><small style="color: #64748b;">{{ f.staff_profile.designation|default:"Faculty" }}</small>
+                    </td>
+                    <td>{{ f.staff_profile.department.code|default:"MCA" }}</td>
+                    <td>{{ f.staff_profile.mobile_number|default:"-" }}</td>
+                    <td>
+                        {% if f.staff_registration_request %}
+                            <span class="badge badge--approved">{{ f.staff_registration_request.get_status_display }}</span>
+                        {% else %}
+                            <span class="badge badge--info">Admin Provisioned</span>
                         {% endif %}
                     </td>
-                    <td>{{ f.staff_profile.designation|default:"Faculty" }}</td>
-                    <td>{{ f.staff_profile.department.name|default:"MCA" }}</td>
-                    <td><code>{{ f.staff_profile.staff_id|default:"-" }}</code></td>
                     <td>
-                        <span style="font-weight: 700; color: var(--color-primary);">
-                            {{ f.mentee_count }}
-                        </span>
-                        <small style="color: var(--color-gray-500);">mentees</small>
+                        {% if f.is_deleted %}
+                            <span class="badge badge--rejected">Removed</span>
+                        {% elif f.is_active %}
+                            <span class="badge badge--approved">Active</span>
+                        {% else %}
+                            <span class="badge badge--inactive">Deactivated</span>
+                        {% endif %}
                     </td>
                     <td>
-                        <span style="font-weight: 700; color: var(--color-primary);">
-                            {{ f.class_student_count }}
-                        </span>
-                        <small style="color: var(--color-gray-500);">students</small>
+                        <div class="action-bar">
+                            <a href="{% url 'staff:hod_staff_detail' f.pk %}" class="btn btn--outline btn--sm">View</a>
+                            {% if not f.is_deleted %}
+                                <a href="{% url 'staff:hod_staff_edit' f.pk %}" class="btn btn--outline btn--sm">Edit</a>
+                                {% if f.pk != request.user.pk %}
+                                    {% if f.is_active %}
+                                        <a href="{% url 'staff:hod_staff_lifecycle' f.pk 'deactivate' %}" class="btn btn--secondary btn--sm">Deactivate</a>
+                                    {% else %}
+                                        <a href="{% url 'staff:hod_staff_lifecycle' f.pk 'restore' %}" class="btn btn--success btn--sm">Restore</a>
+                                    {% endif %}
+                                    <a href="{% url 'staff:hod_staff_lifecycle' f.pk 'delete' %}" class="btn btn--danger btn--sm">Delete</a>
+                                {% endif %}
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="pagination-bar">
+        <span>Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ total_count }} total staff)</span>
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}&q={{ search_query }}&role={{ role_filter }}&department={{ dept_filter }}&status={{ status_filter }}" class="btn btn--outline btn--sm">&larr; Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}&q={{ search_query }}&role={{ role_filter }}&department={{ dept_filter }}&status={{ status_filter }}" class="btn btn--outline btn--sm">Next &rarr;</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 </div>
 {% else %}
 <div class="card" style="text-align: center; padding: 48px 24px; color: var(--color-gray-500);">
@@ -109,4 +178,3 @@
 </div>
 {% endif %}
 {% endblock %}
-

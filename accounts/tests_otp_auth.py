@@ -95,15 +95,25 @@ class EmailOTPAuthenticationTests(TestCase):
         self.student_email = "student.test@asmedu.org"
 
     # -----------------------------------------------------------------------
-    # TEST 1: Student enters an authorized college email and requests OTP
+    # TEST 1: Student registers publicly and requests OTP via Brevo
     # -----------------------------------------------------------------------
     @patch("accounts.services.otp_service.send_otp_email")
     def test_01_student_registration_requests_otp_successfully(self, mock_send_email):
         mock_send_email.return_value = (True, "")
 
         response = self.client.post(
-            reverse("accounts:register"),
-            {"email": self.student_email},
+            reverse("accounts:register_student"),
+            {
+                "full_name": "Student Test",
+                "email": self.student_email,
+                "roll_number": "263501",
+                "department": self.dept.id,
+                "academic_year": "1st Year",
+                "section": "A",
+                "batch": "2026-2028",
+                "whatsapp_number": "9876543210",
+                "terms_accepted": "on",
+            },
             follow=True,
         )
 
@@ -128,19 +138,14 @@ class EmailOTPAuthenticationTests(TestCase):
         mock_send_email.return_value = (True, "")
         create_and_send_otp(self.student_email, purpose=EmailOTP.Purpose.REGISTRATION)
 
-        # Set session as if step 1 was completed
-        session = self.client.session
-        session["reg_email"] = self.student_email
-        session.save()
-
         response = self.client.post(
-            reverse("accounts:verify_otp"),
-            {"otp": "000000"},
+            f"{reverse('accounts:check_email')}?email={self.student_email}",
+            {"email": self.student_email, "otp": "000000"},
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "attempt")
-        self.assertFalse(self.client.session.get("reg_otp_verified", False))
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
 
     # -----------------------------------------------------------------------
     # TEST 3: Student enters an expired OTP
@@ -154,148 +159,145 @@ class EmailOTPAuthenticationTests(TestCase):
         otp_record.expires_at = timezone.now() - datetime.timedelta(minutes=1)
         otp_record.save(update_fields=["expires_at"])
 
-        session = self.client.session
-        session["reg_email"] = self.student_email
-        session.save()
-
         sent_otp = mock_send_email.call_args[0][1]
         response = self.client.post(
-            reverse("accounts:verify_otp"),
-            {"otp": sent_otp},
+            f"{reverse('accounts:check_email')}?email={self.student_email}",
+            {"email": self.student_email, "otp": sent_otp},
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "expired")
-        self.assertFalse(self.client.session.get("reg_otp_verified", False))
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
 
     # -----------------------------------------------------------------------
-    # TEST 4: Student enters the correct OTP -> Redirects to Complete Registration
+    # TEST 4: Student enters the correct OTP -> Activates account & redirects to Set Password
     # -----------------------------------------------------------------------
     @patch("accounts.services.otp_service.send_otp_email")
-    def test_04_correct_otp_redirects_to_complete_registration(self, mock_send_email):
+    def test_04_correct_otp_redirects_to_set_password(self, mock_send_email):
         mock_send_email.return_value = (True, "")
-        create_and_send_otp(self.student_email, purpose=EmailOTP.Purpose.REGISTRATION)
+        user = User.objects.create_user(
+            username=self.student_email,
+            email=self.student_email,
+            role=User.Role.STUDENT,
+            is_active=False,
+            is_password_set=False,
+        )
+        StudentProfile.objects.create(
+            user=user,
+            department=self.dept,
+            roll_number="2026MCA502",
+            batch="2026-2028",
+            section="A",
+            academic_year="1st Year",
+            whatsapp_number="9876543210",
+        )
+        create_and_send_otp(self.student_email, purpose=EmailOTP.Purpose.REGISTRATION, user=user)
         sent_otp = mock_send_email.call_args[0][1]
 
-        session = self.client.session
-        session["reg_email"] = self.student_email
-        session.save()
-
         response = self.client.post(
-            reverse("accounts:verify_otp"),
-            {"otp": sent_otp},
+            f"{reverse('accounts:check_email')}?email={self.student_email}",
+            {"email": self.student_email, "otp": sent_otp},
             follow=False,
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse("accounts:complete_registration"), response.url)
-        self.assertTrue(self.client.session.get("reg_otp_verified"))
+        self.assertIn(reverse("accounts:set_password"), response.url)
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
 
     # -----------------------------------------------------------------------
-    # TEST 5: Complete registration requires OTP verification first
+    # TEST 5: Set password requires authentication first
     # -----------------------------------------------------------------------
-    def test_05_complete_registration_blocks_unverified_access(self):
-        # Access complete registration without session verification
-        response = self.client.get(reverse("accounts:complete_registration"))
+    def test_05_set_password_blocks_unauthenticated_access(self):
+        response = self.client.get(reverse("accounts:set_password"))
         self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse("accounts:register"), response.url)
+        self.assertIn(reverse("accounts:login"), response.url)
 
     # -----------------------------------------------------------------------
-    # TEST 6: Student enters password shorter than 8 characters -> Validation error
+    # TEST 6: Password shorter than 12 characters -> Validation error
     # -----------------------------------------------------------------------
     def test_06_password_length_validation(self):
-        session = self.client.session
-        session["reg_email"] = self.student_email
-        session["reg_otp_verified"] = True
-        session["reg_role"] = User.Role.STUDENT
-        session.save()
+        user = User.objects.create_user(
+            username="student_short",
+            email="short@asmedu.org",
+            role=User.Role.STUDENT,
+            is_active=True,
+            is_password_set=False,
+        )
+        self.client.force_login(user)
 
         response = self.client.post(
-            reverse("accounts:complete_registration"),
+            reverse("accounts:set_password"),
             {
-                "username": "student_short",
-                "first_name": "Test",
-                "last_name": "Student",
-                "password": "Short1",
-                "confirm_password": "Short1",
-                "department": self.dept.id,
-                "batch": "2026-2028",
-                "section": "A",
-                "roll_number": "261099",
-                "whatsapp_number": "+919876543210",
-                "mentor": self.mentor_user.id,
-                "class_teacher": self.ct_user.id,
+                "new_password": "Short1@",
+                "confirm_password": "Short1@",
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(User.objects.filter(username="student_short").exists())
+        user.refresh_from_db()
+        self.assertFalse(user.is_password_set)
 
     # -----------------------------------------------------------------------
-    # TEST 7: Student enters two different passwords -> Validation error
+    # TEST 7: Password mismatch -> Validation error
     # -----------------------------------------------------------------------
     def test_07_password_mismatch_validation(self):
-        session = self.client.session
-        session["reg_email"] = self.student_email
-        session["reg_otp_verified"] = True
-        session["reg_role"] = User.Role.STUDENT
-        session.save()
+        user = User.objects.create_user(
+            username="student_mismatch",
+            email="mismatch@asmedu.org",
+            role=User.Role.STUDENT,
+            is_active=True,
+            is_password_set=False,
+        )
+        self.client.force_login(user)
 
         response = self.client.post(
-            reverse("accounts:complete_registration"),
+            reverse("accounts:set_password"),
             {
-                "username": "student_mismatch",
-                "first_name": "Test",
-                "last_name": "Student",
-                "password": "PasswordA@123",
-                "confirm_password": "PasswordB@456",
-                "department": self.dept.id,
-                "batch": "2026-2028",
-                "section": "A",
-                "roll_number": "261098",
-                "whatsapp_number": "+919876543210",
-                "mentor": self.mentor_user.id,
-                "class_teacher": self.ct_user.id,
+                "new_password": "PasswordA@12345",
+                "confirm_password": "PasswordB@67890",
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(User.objects.filter(username="student_mismatch").exists())
+        user.refresh_from_db()
+        self.assertFalse(user.is_password_set)
 
     # -----------------------------------------------------------------------
-    # TEST 8: Successful complete registration creates account and logs in
+    # TEST 8: Successful password setup completes student activation
     # -----------------------------------------------------------------------
-    def test_08_successful_complete_registration(self):
+    def test_08_successful_password_setup(self):
+        user = User.objects.create_user(
+            username="student_success",
+            email="success@asmedu.org",
+            role=User.Role.STUDENT,
+            is_active=True,
+            is_password_set=False,
+        )
+        StudentProfile.objects.create(
+            user=user,
+            department=self.dept,
+            batch="2026-2028",
+            section="A",
+            roll_number="261001",
+            whatsapp_number="9876543210",
+        )
+        self.client.force_login(user)
         session = self.client.session
-        session["reg_email"] = self.student_email
-        session["reg_otp_verified"] = True
-        session["reg_role"] = User.Role.STUDENT
+        session["requires_password_update"] = True
         session.save()
 
         response = self.client.post(
-            reverse("accounts:complete_registration"),
+            reverse("accounts:set_password"),
             {
-                "username": "student_success",
-                "first_name": "Rohit",
-                "last_name": "Sharma",
-                "password": "ValidPassword@2026",
-                "confirm_password": "ValidPassword@2026",
-                "department": self.dept.id,
-                "batch": "2026-2028",
-                "section": "A",
-                "roll_number": "261001",
-                "whatsapp_number": "+919876543210",
-                "mentor": self.mentor_user.id,
-                "class_teacher": self.ct_user.id,
+                "new_password": "ValidPassword@2026!",
+                "confirm_password": "ValidPassword@2026!",
             },
             follow=True,
         )
         self.assertEqual(response.status_code, 200)
 
-        created_user = User.objects.filter(username="student_success").first()
-        self.assertIsNotNone(created_user)
-        self.assertTrue(created_user.is_active)
-        self.assertTrue(created_user.is_student)
-        self.assertTrue(created_user.check_password("ValidPassword@2026"))
-        self.assertTrue(hasattr(created_user, "student_profile"))
+        user.refresh_from_db()
+        self.assertTrue(user.is_password_set)
+        self.assertTrue(user.check_password("ValidPassword@2026!"))
 
     # -----------------------------------------------------------------------
     # TEST 9: Standard Login with permanent password works without OTP
@@ -418,7 +420,7 @@ class EmailOTPAuthenticationTests(TestCase):
         self.assertIn("wait", msg2.lower())
 
     # -----------------------------------------------------------------------
-    # TEST 16: Brevo API is unavailable -> Safe failure message; no account falsely created
+    # TEST 16: Brevo API is unavailable -> Safe failure message; account stays inactive
     # -----------------------------------------------------------------------
     @patch("accounts.services.otp_service.send_otp_email")
     def test_16_brevo_failure_handled_gracefully(self, mock_send_email):
@@ -426,12 +428,24 @@ class EmailOTPAuthenticationTests(TestCase):
         mock_send_email.return_value = (False, "Brevo service connection timed out")
 
         response = self.client.post(
-            reverse("accounts:register"),
-            {"email": "unreachable@asmedu.org"},
+            reverse("accounts:register_student"),
+            {
+                "full_name": "Unreachable Test",
+                "email": "unreachable@asmedu.org",
+                "roll_number": "263599",
+                "department": self.dept.id,
+                "academic_year": "1st Year",
+                "section": "A",
+                "batch": "2026-2028",
+                "whatsapp_number": "9876543298",
+                "terms_accepted": "on",
+            },
             follow=True,
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "connection timed out")
-        # Ensure no orphan unverified user was created
-        self.assertFalse(User.objects.filter(email="unreachable@asmedu.org").exists())
+        # Ensure user remains inactive until OTP verification
+        user = User.objects.filter(email="unreachable@asmedu.org").first()
+        self.assertIsNotNone(user)
+        self.assertFalse(user.is_active)

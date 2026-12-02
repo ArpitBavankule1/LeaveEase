@@ -1,0 +1,157 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}{{ page_heading }} – LeaveEase{% endblock %}
+{% block page_title %}{{ page_heading }}{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+    <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline btn--sm">&larr; Back to Staff Directory</a>
+    <div class="action-bar">
+        {% if not staff_user.is_deleted %}
+            <a href="{% url 'staff:hod_staff_edit' staff_user.pk %}" class="btn btn--primary btn--sm">Edit Staff Profile</a>
+            {% if staff_user.pk != request.user.pk %}
+                {% if staff_user.is_active %}
+                    <a href="{% url 'staff:hod_staff_lifecycle' staff_user.pk 'deactivate' %}" class="btn btn--secondary btn--sm">Deactivate Account</a>
+                {% else %}
+                    <a href="{% url 'staff:hod_staff_lifecycle' staff_user.pk 'restore' %}" class="btn btn--success btn--sm">Restore Account</a>
+                {% endif %}
+                <a href="{% url 'staff:hod_staff_lifecycle' staff_user.pk 'delete' %}" class="btn btn--danger btn--sm">Delete Account</a>
+            {% endif %}
+        {% else %}
+            <span class="badge badge--rejected">Permanently Removed / Retained History</span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="profile-hero">
+    <div class="profile-hero__inner">
+        <div class="profile-hero__identity">
+            <div class="profile-avatar--passport">
+                {% if staff_profile and staff_profile.profile_photo %}
+                    <img src="{% url 'staff:staff_photo' staff_profile.pk %}" alt="Staff Photo">
+                {% else %}
+                    {{ staff_user.first_name|slice:":1"|default:"F"|upper }}{{ staff_user.last_name|slice:":1"|default:""|upper }}
+                {% endif %}
+            </div>
+            <div>
+                <h2 style="font-size: 1.35rem; font-weight: 800; color: #0f2b4c; margin: 0 0 4px 0;">
+                    {{ staff_user.get_full_name|default:staff_user.username }}
+                </h2>
+                <p style="font-size: 0.9rem; color: #475569; margin: 0 0 6px 0;">
+                    <strong>Employee ID:</strong> <code>{{ staff_profile.staff_id|default:"N/A" }}</code> &bull;
+                    <strong>Email:</strong> {{ staff_user.email|default:"N/A" }} &bull;
+                    <strong>Mobile:</strong> {{ staff_profile.mobile_number|default:"N/A" }}
+                </p>
+                <div class="tag-list">
+                    <span class="tag-pill">{{ staff_user.get_role_display }}</span>
+                    <span class="tag-pill">{{ staff_profile.department.name|default:"MCA" }}</span>
+                    {% if staff_user.is_deleted %}
+                        <span class="badge badge--rejected">Removed</span>
+                    {% elif staff_user.is_active %}
+                        <span class="badge badge--approved">Active Account</span>
+                    {% else %}
+                        <span class="badge badge--inactive">Deactivated</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="section-card">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Institutional Faculty Details</h3>
+        {% if not staff_user.is_deleted %}
+            <a href="{% url 'staff:hod_staff_edit' staff_user.pk %}" class="btn btn--outline btn--sm">Edit</a>
+        {% endif %}
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Designation</span>
+            <span class="kv-value">{{ staff_profile.designation|default:"Not specified" }}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Username</span>
+            <span class="kv-value"><code>{{ staff_user.username }}</code></span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Assigned Division / Batch</span>
+            <span class="kv-value">
+                Div {{ staff_profile.assigned_division|default:"-" }} &bull; Batch {{ staff_profile.assigned_batch|default:"-" }}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Registration Status</span>
+            <span class="kv-value">
+                {% if staff_user.staff_registration_request %}
+                    {{ staff_user.staff_registration_request.get_status_display }}
+                {% else %}
+                    Admin Provisioned
+                {% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+    <div class="card">
+        <h3 class="card__title">Assigned Mentees ({{ mentored_students.count }})</h3>
+        {% if mentored_students %}
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                {% for st in mentored_students %}
+                <li style="padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                    <a href="{% url 'staff:hod_student_detail' st.pk %}"><strong>{{ st.roll_number }}</strong> – {{ st.user.get_full_name }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="kv-empty">No mentees assigned.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h3 class="card__title">Assigned Class Students ({{ class_students.count }})</h3>
+        {% if class_students %}
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                {% for st in class_students %}
+                <li style="padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                    <a href="{% url 'staff:hod_student_detail' st.pk %}"><strong>{{ st.roll_number }}</strong> – {{ st.user.get_full_name }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="kv-empty">No class students assigned.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if lifecycle_events %}
+<div class="section-card" style="margin-top: 24px;">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Account Lifecycle Audit Log</h3>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Action</th>
+                    <th>Performed By</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in lifecycle_events %}
+                <tr>
+                    <td>{{ ev.created_at|date:"d M Y H:i" }}</td>
+                    <td><strong>{{ ev.get_action_display }}</strong></td>
+                    <td>{{ ev.performed_by.get_full_name|default:ev.performed_by.username|default:"System" }}</td>
+                    <td>{{ ev.reason|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

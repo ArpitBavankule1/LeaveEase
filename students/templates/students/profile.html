@@ -1,129 +1,1061 @@
 {% extends "students/base_student.html" %}
 
-{% block title %}My Student Profile – LeaveEase{% endblock %}
-{% block page_title %}Student Academic Profile{% endblock %}
+{% block title %}My Profile – LeaveEase{% endblock %}
+{% block page_title %}Student My Profile{% endblock %}
 
 {% block content %}
-{% with active_section='profile' %}
-<div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start;">
-
-    <!-- Left Column: Academic Credentials (Read-only) -->
-    <div class="card">
-        <h3 class="card__title">Institutional Enrollment Data</h3>
-        <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 20px;">
-            Institutional academic record registered with the department.
-        </p>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>Full Name</label>
-                <input type="text" value="{{ profile.user.get_full_name|default:profile.user.username }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
-            </div>
-            <div class="form-group">
-                <label>Roll Number</label>
-                <input type="text" value="{{ profile.roll_number }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>Department</label>
-                <input type="text" value="{{ profile.department.code }} - {{ profile.department.name }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
-            </div>
-            <div class="form-group">
-                <label>Batch &amp; Section</label>
-                <input type="text" value="{{ profile.batch }} (Section {{ profile.section }})" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>Username</label>
-                <input type="text" value="{{ profile.user.username }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
-            </div>
-            <div class="form-group">
-                <label>Email Address</label>
-                <input type="text" value="{{ profile.user.email }}" readonly style="background: var(--color-gray-100); cursor: not-allowed;">
-            </div>
-        </div>
-
-        <div style="border-top: 1px solid var(--color-gray-200); padding-top: 16px; margin-top: 14px;">
-            <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 12px; color: var(--color-gray-700);">
-                Assigned Faculty Authorities
-            </h4>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Assigned Mentor (Stage 1)</label>
-                    <p style="font-weight: 600; font-size: 0.95rem;">
-                        {{ profile.mentor.get_full_name|default:"Not Assigned" }}
-                    </p>
-                    <small style="color: var(--color-gray-500);">{{ profile.mentor.email|default:"" }}</small>
-                </div>
-                <div class="form-group">
-                    <label>Assigned Class Teacher (Stage 2)</label>
-                    <p style="font-weight: 600; font-size: 0.95rem;">
-                        {{ profile.class_teacher.get_full_name|default:"Not Assigned" }}
-                    </p>
-                    <small style="color: var(--color-gray-500);">{{ profile.class_teacher.email|default:"" }}</small>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Right Column: Editable Contact Information & Attendance -->
-    <div>
-        <!-- Contact Number Update Card -->
-        <div class="card" style="margin-bottom: 24px;">
-            <h3 class="card__title">Contact Information</h3>
-            <p style="font-size: 0.85rem; color: var(--color-gray-500); margin-bottom: 16px;">
-                Update your active WhatsApp number for alerts and leave decision notices.
-            </p>
-
-            <form method="post">
-                {% csrf_token %}
-
-                <div class="form-group">
-                    <label for="id_whatsapp_number">WhatsApp Contact Number</label>
-                    {{ form.whatsapp_number }}
-                    {% for error in form.whatsapp_number.errors %}
-                        <ul class="errorlist"><li>{{ error }}</li></ul>
-                    {% endfor %}
-                </div>
-
-                <button type="submit" class="btn btn--primary btn--block">
-                    Save Contact Details
-                </button>
-            </form>
-        </div>
-
-        <!-- Attendance Summary Card -->
-        <div class="card">
-            <h3 class="card__title">Attendance Record</h3>
-            {% if attendance %}
-                <div style="display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px;">
-                    <span style="font-size: 2rem; font-weight: 800; color: {% if attendance.is_low_attendance %}var(--color-danger){% else %}var(--color-success){% endif %};">
-                        {{ attendance.percentage }}%
-                    </span>
-                    <span style="color: var(--color-gray-500); font-size: 0.85rem;">
-                        ({{ attendance.attended_classes }} attended / {{ attendance.total_classes }} total)
-                    </span>
-                </div>
-                {% if attendance.is_low_attendance %}
-                    <p style="color: var(--color-danger); font-size: 0.85rem; font-weight: 600;">
-                        &#9888; Warning: Below 75% college minimum threshold.
-                    </p>
+<!-- Top Identity Banner & Completion Card -->
+<div class="profile-hero">
+    <div class="profile-hero__inner">
+        <div class="profile-hero__identity">
+            <div class="profile-avatar--passport">
+                {% if profile.profile_photo %}
+                    <img src="{% url 'students:student_photo' profile.pk %}" alt="Passport Photograph of {{ profile.user.get_full_name|default:profile.roll_number }}">
                 {% else %}
-                    <p style="color: var(--color-success); font-size: 0.85rem; font-weight: 600;">
-                        &#10003; Minimum attendance requirement satisfied.
-                    </p>
+                    {{ profile.user.first_name|slice:":1"|default:"S"|upper }}{{ profile.user.last_name|slice:":1"|upper }}
                 {% endif %}
+            </div>
+            <div>
+                <h2 style="font-size: 1.4rem; font-weight: 800; color: #0f2b4c; margin: 0 0 6px 0;">
+                    {{ profile.user.get_full_name|default:profile.user.username }}
+                </h2>
+                <p style="font-size: 0.92rem; color: #475569; margin: 0 0 8px 0;">
+                    <strong>PRN / Roll No:</strong> <code>{{ profile.roll_number }}</code> &nbsp;|&nbsp;
+                    <strong>Course:</strong> {{ profile.department.code }} ({{ profile.department.name }})
+                </p>
+                <p style="font-size: 0.88rem; color: #64748b; margin: 0 0 8px 0;">
+                    <strong>Email:</strong> {{ profile.user.email|default:"Not Set" }} &nbsp;|&nbsp;
+                    <strong>Mobile:</strong> {{ profile.whatsapp_number|default:"Not Set" }}
+                </p>
+                <div class="tag-list">
+                    <span class="tag-pill">{{ profile.academic_year|default:"MCA" }}</span>
+                    <span class="tag-pill">Division {{ profile.section }}</span>
+                    <span class="tag-pill">Batch {{ profile.batch }}</span>
+                    <span class="tag-pill tag-pill--green">Verified Institutional Account</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="action-bar no-print">
+            {% if is_edit_mode %}
+                <a href="{% url 'students:profile' %}" class="btn btn--secondary">Cancel Changes</a>
             {% else %}
-                <p style="color: var(--color-gray-500); font-size: 0.9rem;">No attendance record available.</p>
+                <a href="{% url 'students:profile_print' %}" class="btn btn--outline" target="_blank">Print Form</a>
+                <a href="{% url 'students:profile' %}?edit=1#section-h" class="btn btn--outline">Upload / Update Photo</a>
+                <a href="{% url 'students:profile' %}?edit=1" class="btn btn--primary">Edit Profile</a>
             {% endif %}
         </div>
     </div>
 
+    <div class="completion-card">
+        <div class="completion-header">
+            <span>Profile Completion Progress ({{ completion_summary.completed_count }}/{{ completion_summary.total_count }} fields)</span>
+            <span>{{ completion_summary.percentage }}%</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-fill" style="width: {{ completion_summary.percentage }}%;"></div>
+        </div>
+        {% if completion_summary.incomplete_sections %}
+            <p style="font-size: 0.82rem; color: #64748b; margin-top: 8px; margin-bottom: 0;">
+                <strong>Incomplete Sections:</strong> {{ completion_summary.incomplete_sections|join:", " }}
+            </p>
+        {% else %}
+            <p style="font-size: 0.82rem; color: #15803d; font-weight: 600; margin-top: 8px; margin-bottom: 0;">
+                All student-owned profile sections (A–L) are 100% complete.
+            </p>
+        {% endif %}
+    </div>
 </div>
-{% endwith %}
-{% endblock %}
 
+<!-- Quick Section Navigation Bar -->
+<nav class="section-nav-pills" aria-label="Profile Sections">
+    {% if is_edit_mode %}<a href="#section-h" class="section-nav-pill">Photo Upload</a>{% endif %}
+    <a href="#section-a" class="section-nav-pill">A. Personal</a>
+    <a href="#section-b" class="section-nav-pill">B. Contact</a>
+    <a href="#section-c" class="section-nav-pill">C. Background</a>
+    <a href="#section-d" class="section-nav-pill">D. Family</a>
+    <a href="#section-e" class="section-nav-pill">E. Residence</a>
+    <a href="#section-f" class="section-nav-pill">F. Education</a>
+    <a href="#section-g" class="section-nav-pill">G. MCA Academic</a>
+    {% if not is_edit_mode %}<a href="#section-h" class="section-nav-pill">H. Photograph</a>{% endif %}
+    <a href="#section-i" class="section-nav-pill">I. Skills</a>
+    <a href="#section-j" class="section-nav-pill">J. Career</a>
+    <a href="#section-k" class="section-nav-pill">K. Self-Assessment</a>
+    <a href="#section-l" class="section-nav-pill">L. Challenges</a>
+    {% if not is_edit_mode %}<a href="#section-mentoring" class="section-nav-pill">Mentoring Details</a>{% endif %}
+</nav>
+
+{% if is_edit_mode %}
+<!-- ============================================================
+     EDIT MODE: PHOTO UPLOAD PANEL AT TOP + SECTIONS A TO L
+     ============================================================ -->
+<form method="post" action="{% url 'students:profile' %}?edit=1" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_profile">
+
+    {% if form.non_field_errors %}
+        <ul class="non-field-errors">{{ form.non_field_errors }}</ul>
+    {% endif %}
+
+    <!-- Section H: Profile Photograph Upload (Featured Top Card in Edit Mode) -->
+    <div class="section-card" id="section-h" style="border-top: 3px solid #16a34a;">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section H – Profile Photograph Upload</h3>
+            <span class="badge badge--info">Passport Size</span>
+        </div>
+        <div class="profile-photo-panel">
+            <div class="profile-avatar--passport">
+                {% if profile.profile_photo %}
+                    <img src="{% url 'students:student_photo' profile.pk %}" alt="Current Passport Photograph">
+                {% else %}
+                    {{ profile.user.first_name|slice:":1"|default:"S"|upper }}{{ profile.user.last_name|slice:":1"|upper }}
+                {% endif %}
+            </div>
+            <div class="photo-upload-box">
+                <label for="{{ form.profile_photo.id_for_label }}">Choose New Passport-Size Photograph</label>
+                {{ form.profile_photo }}
+                <span class="photo-upload-box__hint">
+                    Supported image formats: <strong>JPG, JPEG, PNG, WEBP</strong> &bull; Maximum file size: <strong>2 MB</strong>.
+                    {% if profile.profile_photo %}Leave empty to keep your existing uploaded photograph.{% endif %}
+                </span>
+                {{ form.profile_photo.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section A: Personal Details -->
+    <div class="section-card" id="section-a">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section A – Personal Details</h3>
+            <span class="badge badge--info">Student Details</span>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.full_name.id_for_label }}">Full Name <span class="portal-req">*</span></label>
+                {{ form.full_name }}
+                {{ form.full_name.errors }}
+            </div>
+            <div class="form-group">
+                <label>Roll / PRN Number (Institutional – Locked)</label>
+                <div class="readonly-input-box">{{ profile.roll_number }}</div>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.date_of_birth.id_for_label }}">Date of Birth</label>
+                {{ form.date_of_birth }}
+                {{ form.date_of_birth.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.gender.id_for_label }}">Gender</label>
+                {{ form.gender }}
+                {{ form.gender.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section B: Contact Details -->
+    <div class="section-card" id="section-b">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section B – Contact Details</h3>
+        </div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label for="{{ form.whatsapp_number.id_for_label }}">Mobile Number <span class="portal-req">*</span></label>
+                {{ form.whatsapp_number }}
+                {{ form.whatsapp_number.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.alternate_mobile_number.id_for_label }}">Alternate Mobile Number</label>
+                {{ form.alternate_mobile_number }}
+                {{ form.alternate_mobile_number.errors }}
+            </div>
+            <div class="form-group">
+                <label>Email ID (Verified – Locked)</label>
+                <div class="readonly-input-box">{{ profile.user.email|default:"Not Set" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section C: Personal Background -->
+    <div class="section-card" id="section-c">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section C – Personal Background</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.blood_group.id_for_label }}">Blood Group</label>
+                {{ form.blood_group }}
+                {{ form.blood_group.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.category.id_for_label }}">Category</label>
+                {{ form.category }}
+                {{ form.category.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ form.permanent_address.id_for_label }}">Permanent Address</label>
+                {{ form.permanent_address }}
+                {{ form.permanent_address.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section D: Family Details -->
+    <div class="section-card" id="section-d">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section D – Family Details</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.parent_guardian_name.id_for_label }}">Parent / Guardian Name</label>
+                {{ form.parent_guardian_name }}
+                {{ form.parent_guardian_name.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.parent_contact_number.id_for_label }}">Parent Contact Number</label>
+                {{ form.parent_contact_number }}
+                {{ form.parent_contact_number.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.parent_occupation.id_for_label }}">Parent Occupation</label>
+                {{ form.parent_occupation }}
+                {{ form.parent_occupation.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.local_guardian.id_for_label }}">Local Guardian (Name &amp; Contact)</label>
+                {{ form.local_guardian }}
+                {{ form.local_guardian.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section E: Residence Details -->
+    <div class="section-card" id="section-e">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section E – Residence Details</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.residence_type.id_for_label }}">Residence Type</label>
+                {{ form.residence_type }}
+                {{ form.residence_type.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section F: Previous Education -->
+    <div class="section-card" id="section-f">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section F – Previous Education</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.tenth_percentage.id_for_label }}">10th Standard Percentage (%)</label>
+                {{ form.tenth_percentage }}
+                {{ form.tenth_percentage.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.tenth_passing_year.id_for_label }}">10th Passing Year</label>
+                {{ form.tenth_passing_year }}
+                {{ form.tenth_passing_year.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.twelfth_percentage.id_for_label }}">12th Standard Percentage (%)</label>
+                {{ form.twelfth_percentage }}
+                {{ form.twelfth_percentage.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.twelfth_passing_year.id_for_label }}">12th Passing Year</label>
+                {{ form.twelfth_passing_year }}
+                {{ form.twelfth_passing_year.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.previous_degree.id_for_label }}">Previous Degree (e.g., BCA / B.Sc CS)</label>
+                {{ form.previous_degree }}
+                {{ form.previous_degree.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.previous_university.id_for_label }}">University</label>
+                {{ form.previous_university }}
+                {{ form.previous_university.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.previous_percentage_cgpa.id_for_label }}">Percentage / CGPA</label>
+                {{ form.previous_percentage_cgpa }}
+                {{ form.previous_percentage_cgpa.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.previous_passing_year.id_for_label }}">Passing Year</label>
+                {{ form.previous_passing_year }}
+                {{ form.previous_passing_year.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section G: MCA Academic Information -->
+    <div class="section-card" id="section-g">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section G – MCA Academic Information</h3>
+        </div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label for="{{ form.academic_year.id_for_label }}">Academic Year</label>
+                {{ form.academic_year }}
+                {{ form.academic_year.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.semester.id_for_label }}">Semester</label>
+                {{ form.semester }}
+                {{ form.semester.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.mca_year.id_for_label }}">Year (2026-2028 / 2025-2027)</label>
+                {{ form.mca_year }}
+                {{ form.mca_year.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section I: Skills and Interests -->
+    <div class="section-card" id="section-i">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section I – Skills and Interests</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group form-span-full">
+                <label>Programming Languages</label>
+                <div class="checkbox-grid">{{ form.programming_languages }}</div>
+                {{ form.programming_languages.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ form.programming_languages_other.id_for_label }}">Other Programming Languages</label>
+                {{ form.programming_languages_other }}
+                {{ form.programming_languages_other.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label>Areas of Interest</label>
+                <div class="checkbox-grid">{{ form.areas_of_interest }}</div>
+                {{ form.areas_of_interest.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section J: Career Goals -->
+    <div class="section-card" id="section-j">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section J – Career Goals</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group form-span-full">
+                <label for="{{ form.career_aspiration.id_for_label }}">Career Aspiration</label>
+                {{ form.career_aspiration }}
+                {{ form.career_aspiration.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.certifications_courses.id_for_label }}">Certifications / Courses</label>
+                {{ form.certifications_courses }}
+                {{ form.certifications_courses.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.projects_internships.id_for_label }}">Projects / Internships</label>
+                {{ form.projects_internships }}
+                {{ form.projects_internships.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.achievements_awards.id_for_label }}">Achievements / Awards</label>
+                {{ form.achievements_awards }}
+                {{ form.achievements_awards.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.hobbies_cocurricular.id_for_label }}">Hobbies / Co-curricular Activities</label>
+                {{ form.hobbies_cocurricular }}
+                {{ form.hobbies_cocurricular.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.short_term_goals.id_for_label }}">Short-Term Goals</label>
+                {{ form.short_term_goals }}
+                {{ form.short_term_goals.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.long_term_goals.id_for_label }}">Long-Term Goals</label>
+                {{ form.long_term_goals }}
+                {{ form.long_term_goals.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section K: Student Self-Assessment -->
+    <div class="section-card" id="section-k">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section K – Student Self-Assessment (Rating 1 to 5)</h3>
+        </div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label for="{{ form.rating_technical_skills.id_for_label }}">Technical / Programming Skills</label>
+                {{ form.rating_technical_skills }}
+                {{ form.rating_technical_skills.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.rating_communication_skills.id_for_label }}">Communication Skills</label>
+                {{ form.rating_communication_skills }}
+                {{ form.rating_communication_skills.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.rating_problem_solving.id_for_label }}">Problem Solving &amp; Aptitude</label>
+                {{ form.rating_problem_solving }}
+                {{ form.rating_problem_solving.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.rating_time_management.id_for_label }}">Time Management</label>
+                {{ form.rating_time_management }}
+                {{ form.rating_time_management.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.rating_teamwork_leadership.id_for_label }}">Teamwork &amp; Leadership</label>
+                {{ form.rating_teamwork_leadership }}
+                {{ form.rating_teamwork_leadership.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.rating_confidence_motivation.id_for_label }}">Confidence &amp; Motivation</label>
+                {{ form.rating_confidence_motivation }}
+                {{ form.rating_confidence_motivation.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Section L: Challenges and Support -->
+    <div class="section-card" id="section-l">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Section L – Challenges and Support</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group form-span-full">
+                <label>Areas of Concern</label>
+                <div class="checkbox-grid">{{ form.areas_of_concern }}</div>
+                {{ form.areas_of_concern.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label>Support Needed</label>
+                <div class="checkbox-grid">{{ form.support_needed }}</div>
+                {{ form.support_needed.errors }}
+            </div>
+            <div class="form-group form-span-full">
+                <label for="{{ form.challenges_description.id_for_label }}">Description of Challenges or Concerns</label>
+                {{ form.challenges_description }}
+                {{ form.challenges_description.errors }}
+            </div>
+        </div>
+    </div>
+
+    <div class="section-card" style="background: #f8fafc;">
+        <div class="action-bar" style="justify-content: flex-end;">
+            <a href="{% url 'students:profile' %}" class="btn btn--secondary">Cancel Changes</a>
+            <button type="submit" class="btn btn--primary">Save Changes</button>
+        </div>
+    </div>
+</form>
+
+{% else %}
+<!-- ============================================================
+     VIEW MODE: ALIGNED INSTITUTIONAL BOXED DISPLAY (SECTIONS A-L)
+     ============================================================ -->
+
+<!-- Section A: Personal Details -->
+<div class="section-card" id="section-a">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section A – Personal Details</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-a" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Full Name</span>
+            <span class="kv-value">{{ profile.user.get_full_name|default:profile.user.username }}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Roll / PRN Number</span>
+            <span class="kv-value"><code>{{ profile.roll_number }}</code></span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Date of Birth</span>
+            <span class="kv-value">
+                {% if profile.date_of_birth %}{{ profile.date_of_birth|date:"d M Y" }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Gender</span>
+            <span class="kv-value">
+                {% if profile.gender %}{{ profile.get_gender_display }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Section B: Contact Details -->
+<div class="section-card" id="section-b">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section B – Contact Details</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-b" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid--3">
+        <div class="kv-card">
+            <span class="kv-label">Mobile Number</span>
+            <span class="kv-value">{{ profile.whatsapp_number|default:"Not provided" }}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Alternate Mobile Number</span>
+            <span class="kv-value">
+                {% if profile.alternate_mobile_number %}{{ profile.alternate_mobile_number }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Email ID</span>
+            <span class="kv-value">{{ profile.user.email|default:"Not provided" }}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Section C: Personal Background -->
+<div class="section-card" id="section-c">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section C – Personal Background</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-c" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Blood Group</span>
+            <span class="kv-value">{% if profile.blood_group %}{{ profile.blood_group }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Category</span>
+            <span class="kv-value">{% if profile.category %}{{ profile.category }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card kv-card--full">
+            <span class="kv-label">Permanent Address</span>
+            <span class="kv-value">{% if profile.permanent_address %}{{ profile.permanent_address|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Section D: Family Details -->
+<div class="section-card" id="section-d">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section D – Family Details</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-d" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Parent / Guardian Name</span>
+            <span class="kv-value">{% if profile.parent_guardian_name %}{{ profile.parent_guardian_name }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Parent Contact Number</span>
+            <span class="kv-value">{% if profile.parent_contact_number %}{{ profile.parent_contact_number }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Parent Occupation</span>
+            <span class="kv-value">{% if profile.parent_occupation %}{{ profile.parent_occupation }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Local Guardian</span>
+            <span class="kv-value">{% if profile.local_guardian %}{{ profile.local_guardian }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Section E: Residence Details -->
+<div class="section-card" id="section-e">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section E – Residence Details</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-e" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card kv-card--full">
+            <span class="kv-label">Residence Type</span>
+            <span class="kv-value">{% if profile.residence_type %}{{ profile.get_residence_type_display }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Section F: Previous Education -->
+<div class="section-card" id="section-f">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section F – Previous Education</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-f" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">10th Standard Percentage</span>
+            <span class="kv-value">{% if profile.tenth_percentage != None %}{{ profile.tenth_percentage }}%{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">10th Passing Year</span>
+            <span class="kv-value">{% if profile.tenth_passing_year %}{{ profile.tenth_passing_year }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">12th Standard Percentage</span>
+            <span class="kv-value">{% if profile.twelfth_percentage != None %}{{ profile.twelfth_percentage }}%{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">12th Passing Year</span>
+            <span class="kv-value">{% if profile.twelfth_passing_year %}{{ profile.twelfth_passing_year }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Previous Degree</span>
+            <span class="kv-value">{% if profile.previous_degree %}{{ profile.previous_degree }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">University</span>
+            <span class="kv-value">{% if profile.previous_university %}{{ profile.previous_university }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Percentage / CGPA</span>
+            <span class="kv-value">{% if profile.previous_percentage_cgpa %}{{ profile.previous_percentage_cgpa }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Passing Year</span>
+            <span class="kv-value">{% if profile.previous_passing_year %}{{ profile.previous_passing_year }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Section G: MCA Academic Information -->
+<div class="section-card" id="section-g">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section G – MCA Academic Information</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-g" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid--3">
+        <div class="kv-card">
+            <span class="kv-label">Academic Year</span>
+            <span class="kv-value">{{ profile.academic_year|default:"Not provided" }}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Semester</span>
+            <span class="kv-value">{% if profile.semester %}{{ profile.semester }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Year (Cohort)</span>
+            <span class="kv-value">
+                {% if profile.mca_year == '2026-2028' or profile.mca_year == '2025-2027' %}
+                    {{ profile.mca_year }} Student
+                {% elif profile.batch %}
+                    {{ profile.batch }} Student
+                {% else %}
+                    <span class="kv-empty">Not provided</span>
+                {% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Section H: Profile Photograph -->
+<div class="section-card" id="section-h">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section H – Profile Photograph</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-h" class="btn btn--outline btn--sm">Update Photo</a>
+    </div>
+    <div class="profile-photo-panel">
+        <div class="profile-avatar--passport">
+            {% if profile.profile_photo %}
+                <img src="{% url 'students:student_photo' profile.pk %}" alt="Passport Photograph">
+            {% else %}
+                {{ profile.user.first_name|slice:":1"|default:"S"|upper }}{{ profile.user.last_name|slice:":1"|upper }}
+            {% endif %}
+        </div>
+        <div>
+            {% if profile.profile_photo %}
+                <p style="font-weight: 700; color: #15803d; margin: 0 0 6px 0;">Recent Passport-Size Photograph Uploaded</p>
+                <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px 0;">
+                    Stored securely in institutional storage and visible only to you and authorized college faculty.
+                </p>
+                <a href="{% url 'students:profile' %}?edit=1#section-h" class="btn btn--outline btn--sm">Replace Photograph</a>
+            {% else %}
+                <p style="font-weight: 600; color: #475569; margin: 0 0 8px 0;">No passport-size photograph uploaded yet.</p>
+                <a href="{% url 'students:profile' %}?edit=1#section-h" class="btn btn--primary btn--sm">Upload Photograph</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Section I: Skills and Interests -->
+<div class="section-card" id="section-i">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section I – Skills and Interests</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-i" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Programming Languages</span>
+            {% if profile.programming_languages or profile.programming_languages_other %}
+                <div class="tag-list">
+                    {% for lang in profile.programming_languages %}
+                        <span class="tag-pill">{{ lang }}</span>
+                    {% endfor %}
+                    {% if profile.programming_languages_other %}
+                        <span class="tag-pill">{{ profile.programming_languages_other }}</span>
+                    {% endif %}
+                </div>
+            {% else %}
+                <span class="kv-empty">Not provided</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Areas of Interest</span>
+            {% if profile.areas_of_interest %}
+                <div class="tag-list">
+                    {% for area in profile.areas_of_interest %}
+                        <span class="tag-pill tag-pill--green">{{ area }}</span>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <span class="kv-empty">Not provided</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Section J: Career Goals -->
+<div class="section-card" id="section-j">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section J – Career Goals</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-j" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card kv-card--full">
+            <span class="kv-label">Career Aspiration</span>
+            <span class="kv-value">{% if profile.career_aspiration %}{{ profile.get_career_aspiration_display }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Certifications / Courses</span>
+            <span class="kv-value">{% if profile.certifications_courses %}{{ profile.certifications_courses|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Projects / Internships</span>
+            <span class="kv-value">{% if profile.projects_internships %}{{ profile.projects_internships|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Achievements / Awards</span>
+            <span class="kv-value">{% if profile.achievements_awards %}{{ profile.achievements_awards|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Hobbies / Co-curricular Activities</span>
+            <span class="kv-value">{% if profile.hobbies_cocurricular %}{{ profile.hobbies_cocurricular|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Short-Term Goals</span>
+            <span class="kv-value">{% if profile.short_term_goals %}{{ profile.short_term_goals|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Long-Term Goals</span>
+            <span class="kv-value">{% if profile.long_term_goals %}{{ profile.long_term_goals|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Section K: Student Self-Assessment -->
+<div class="section-card" id="section-k">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section K – Student Self-Assessment (1–5 Scale)</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-k" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid--3">
+        <div class="kv-card">
+            <span class="kv-label">Technical / Programming Skills</span>
+            {% if profile.rating_technical_skills %}
+                <div class="rating-meter-row">
+                    <div class="rating-meter"><div class="rating-meter__fill" style="width: {% widthratio profile.rating_technical_skills 5 100 %}%;"></div></div>
+                    <span class="kv-value">{{ profile.rating_technical_skills }} / 5</span>
+                </div>
+            {% else %}
+                <span class="kv-empty">Not rated</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Communication Skills</span>
+            {% if profile.rating_communication_skills %}
+                <div class="rating-meter-row">
+                    <div class="rating-meter"><div class="rating-meter__fill" style="width: {% widthratio profile.rating_communication_skills 5 100 %}%;"></div></div>
+                    <span class="kv-value">{{ profile.rating_communication_skills }} / 5</span>
+                </div>
+            {% else %}
+                <span class="kv-empty">Not rated</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Problem Solving &amp; Aptitude</span>
+            {% if profile.rating_problem_solving %}
+                <div class="rating-meter-row">
+                    <div class="rating-meter"><div class="rating-meter__fill" style="width: {% widthratio profile.rating_problem_solving 5 100 %}%;"></div></div>
+                    <span class="kv-value">{{ profile.rating_problem_solving }} / 5</span>
+                </div>
+            {% else %}
+                <span class="kv-empty">Not rated</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Time Management</span>
+            {% if profile.rating_time_management %}
+                <div class="rating-meter-row">
+                    <div class="rating-meter"><div class="rating-meter__fill" style="width: {% widthratio profile.rating_time_management 5 100 %}%;"></div></div>
+                    <span class="kv-value">{{ profile.rating_time_management }} / 5</span>
+                </div>
+            {% else %}
+                <span class="kv-empty">Not rated</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Teamwork &amp; Leadership</span>
+            {% if profile.rating_teamwork_leadership %}
+                <div class="rating-meter-row">
+                    <div class="rating-meter"><div class="rating-meter__fill" style="width: {% widthratio profile.rating_teamwork_leadership 5 100 %}%;"></div></div>
+                    <span class="kv-value">{{ profile.rating_teamwork_leadership }} / 5</span>
+                </div>
+            {% else %}
+                <span class="kv-empty">Not rated</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Confidence &amp; Motivation</span>
+            {% if profile.rating_confidence_motivation %}
+                <div class="rating-meter-row">
+                    <div class="rating-meter"><div class="rating-meter__fill" style="width: {% widthratio profile.rating_confidence_motivation 5 100 %}%;"></div></div>
+                    <span class="kv-value">{{ profile.rating_confidence_motivation }} / 5</span>
+                </div>
+            {% else %}
+                <span class="kv-empty">Not rated</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Section L: Challenges and Support -->
+<div class="section-card" id="section-l">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Section L – Challenges and Support</h3>
+        <a href="{% url 'students:profile' %}?edit=1#section-l" class="btn btn--outline btn--sm">Edit Section</a>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Areas of Concern</span>
+            {% if profile.areas_of_concern %}
+                <div class="tag-list">
+                    {% for item in profile.areas_of_concern %}
+                        <span class="tag-pill tag-pill--warn">{{ item }}</span>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <span class="kv-empty">None selected</span>
+            {% endif %}
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Support Needed</span>
+            {% if profile.support_needed %}
+                <div class="tag-list">
+                    {% for item in profile.support_needed %}
+                        <span class="tag-pill">{{ item }}</span>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <span class="kv-empty">None selected</span>
+            {% endif %}
+        </div>
+        <div class="kv-card kv-card--full">
+            <span class="kv-label">Description of Challenges or Concerns</span>
+            <span class="kv-value">{% if profile.challenges_description %}{{ profile.challenges_description|linebreaksbr }}{% else %}<span class="kv-empty">Not provided</span>{% endif %}</span>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     STAFF-OWNED MENTORING INFORMATION (READ-ONLY FOR STUDENT)
+     ============================================================ -->
+<div class="section-card section-card--staff" id="section-mentoring">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Mentor Details &amp; Faculty Assignment</h3>
+        <span class="badge badge--info">Staff-Managed (Read-Only)</span>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Assigned Faculty Mentor</span>
+            <span class="kv-value">
+                {{ profile.mentor.get_full_name|default:"Not Assigned" }}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Mentor Email &amp; Contact</span>
+            <span class="kv-value">
+                {% if profile.mentor %}
+                    {{ profile.mentor.email|default:"N/A" }}
+                    {% if profile.mentor.staff_profile and profile.mentor.staff_profile.mobile_number %}
+                        &nbsp;|&nbsp; {{ profile.mentor.staff_profile.mobile_number }}
+                    {% endif %}
+                {% else %}
+                    <span class="kv-empty">Not assigned</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Mentor Department &amp; Designation</span>
+            <span class="kv-value">
+                {% if profile.mentor and profile.mentor.staff_profile %}
+                    {{ profile.mentor.staff_profile.department.name }} — {{ profile.mentor.staff_profile.designation|default:"Faculty Mentor" }}
+                {% else %}
+                    <span class="kv-empty">N/A</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Mentor Allotment Date</span>
+            <span class="kv-value">
+                {% if mentoring_summary and mentoring_summary.allotment_date %}
+                    {{ mentoring_summary.allotment_date|date:"d M Y" }}
+                {% else %}
+                    <span class="kv-empty">Not recorded</span>
+                {% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- MCA Academic Performance Record (Read-Only) -->
+<div class="section-card section-card--staff">
+    <div class="section-card__header">
+        <h3 class="section-card__title">MCA Academic Performance Record</h3>
+        <span class="badge badge--info">Staff-Managed (Read-Only)</span>
+    </div>
+    {% if academic_performances %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Semester</th>
+                        <th>SGPA</th>
+                        <th>CGPA</th>
+                        <th>Backlogs / ATKT</th>
+                        <th>Attendance %</th>
+                        <th>Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for perf in academic_performances %}
+                    <tr>
+                        <td><strong>{{ perf.semester }}</strong></td>
+                        <td>{{ perf.sgpa|default:"-" }}</td>
+                        <td>{{ perf.cgpa|default:"-" }}</td>
+                        <td>{{ perf.backlogs_atkt }}</td>
+                        <td>{% if perf.attendance_percentage != None %}{{ perf.attendance_percentage }}%{% else %}-{% endif %}</td>
+                        <td>{{ perf.remarks|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="kv-empty">No semester-wise MCA academic performance records entered yet by faculty.</p>
+    {% endif %}
+</div>
+
+<!-- Mentoring Meeting Log (Read-Only) -->
+<div class="section-card section-card--staff">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Mentoring Meeting Log</h3>
+        <span class="badge badge--info">Staff-Managed (Read-Only)</span>
+    </div>
+    {% if meeting_logs %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Mode</th>
+                        <th>Mentor</th>
+                        <th>Topics Discussed</th>
+                        <th>Action Plan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in meeting_logs %}
+                    <tr>
+                        <td>{{ log.meeting_date|date:"d M Y" }}</td>
+                        <td>{{ log.get_meeting_mode_display }}</td>
+                        <td>{{ log.mentor.get_full_name|default:log.mentor.username }}</td>
+                        <td>{{ log.topics_discussed|linebreaksbr }}</td>
+                        <td>{{ log.action_plan|default:"-"|linebreaksbr }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="kv-empty">No mentoring sessions have been logged yet.</p>
+    {% endif %}
+</div>
+
+<!-- Mentor Observations & Declaration / Signatures -->
+<div class="section-card section-card--staff">
+    <div class="section-card__header">
+        <h3 class="section-card__title">Mentor Observations, Declaration &amp; Signatures</h3>
+        <span class="badge badge--info">Staff-Managed (Read-Only)</span>
+    </div>
+    <div class="kv-box-grid">
+        <div class="kv-card">
+            <span class="kv-label">Overall Progress</span>
+            <span class="kv-value">{% if mentoring_summary and mentoring_summary.overall_progress %}{{ mentoring_summary.overall_progress }}{% else %}<span class="kv-empty">Pending evaluation</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Behaviour / Discipline</span>
+            <span class="kv-value">{% if mentoring_summary and mentoring_summary.behaviour_discipline %}{{ mentoring_summary.behaviour_discipline }}{% else %}<span class="kv-empty">Pending evaluation</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Referred To</span>
+            <span class="kv-value">{% if mentoring_summary and mentoring_summary.referred_to %}{{ mentoring_summary.referred_to }}{% else %}<span class="kv-empty">Not specified</span>{% endif %}</span>
+        </div>
+        <div class="kv-card">
+            <span class="kv-label">Mentor Remarks</span>
+            <span class="kv-value">{% if mentoring_summary and mentoring_summary.mentor_remarks %}{{ mentoring_summary.mentor_remarks|linebreaksbr }}{% else %}<span class="kv-empty">No remarks added</span>{% endif %}</span>
+        </div>
+    </div>
+
+    <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0;">
+        <p style="font-size: 0.86rem; color: #334155; line-height: 1.5; margin-bottom: 14px;">
+            <strong>Declaration:</strong> I hereby declare that the above information is true and accurate to the best of my knowledge, and I commit to actively participating in mentoring sessions throughout the MCA programme.
+        </p>
+        <div class="kv-box-grid--3">
+            <div class="kv-card">
+                <span class="kv-label">Mentee Signature &amp; Date</span>
+                {% if mentoring_summary and mentoring_summary.student_declaration %}
+                    <span class="kv-value" style="color: #15803d;">
+                        {{ mentoring_summary.student_signature_name }} ({{ mentoring_summary.student_signed_at|date:"d M Y" }})
+                    </span>
+                {% else %}
+                    <form method="post" action="{% url 'students:profile' %}" style="margin-top: 4px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="sign_declaration">
+                        <button type="submit" class="btn btn--outline btn--sm">Sign Mentee Declaration</button>
+                    </form>
+                {% endif %}
+            </div>
+            <div class="kv-card">
+                <span class="kv-label">Mentor Signature &amp; Date</span>
+                <span class="kv-value">
+                    {% if mentoring_summary and mentoring_summary.mentor_signature_name %}
+                        {{ mentoring_summary.mentor_signature_name }} ({{ mentoring_summary.mentor_signed_at|date:"d M Y"|default:"Signed" }})
+                    {% else %}
+                        <span class="kv-empty">Pending signature</span>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="kv-card">
+                <span class="kv-label">HOD Signature &amp; Date</span>
+                <span class="kv-value">
+                    {% if mentoring_summary and mentoring_summary.hod_signature_name %}
+                        {{ mentoring_summary.hod_signature_name }} ({{ mentoring_summary.hod_signed_at|date:"d M Y"|default:"Signed" }})
+                    {% else %}
+                        <span class="kv-empty">Pending signature</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

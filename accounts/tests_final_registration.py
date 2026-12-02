@@ -180,7 +180,7 @@ class FinalRegistrationTestSuite(TestCase):
         StudentProfile.objects.create(
             user=existing_user,
             department=self.dept,
-            roll_number="2026MCA001",
+            roll_number="263101",
             batch="2026-2028",
             section="A",
             academic_year="1st Year",
@@ -190,7 +190,7 @@ class FinalRegistrationTestSuite(TestCase):
         form_data = {
             "full_name": "Aarav Patil",
             "email": "aarav.patil@asmedu.org",
-            "roll_number": "2026MCA001",  # Duplicate PRN
+            "roll_number": "263101",  # Duplicate Roll No
             "department": self.dept.id,
             "academic_year": "1st Year",
             "section": "A",
@@ -215,7 +215,7 @@ class FinalRegistrationTestSuite(TestCase):
         form_data = {
             "full_name": "Pooja Deshmukh",
             "email": "existing@asmedu.org",  # Duplicate email
-            "roll_number": "2026MCA002",
+            "roll_number": "263102",
             "department": self.dept.id,
             "academic_year": "1st Year",
             "section": "B",
@@ -234,7 +234,7 @@ class FinalRegistrationTestSuite(TestCase):
         form_data = {
             "full_name": "Kunal Joshi",
             "email": "kunal.joshi@asmedu.org",
-            "roll_number": "2026MCA003",
+            "roll_number": "263103",
             "department": self.dept.id,
             "academic_year": "1st Year",
             "section": "A",
@@ -253,7 +253,7 @@ class FinalRegistrationTestSuite(TestCase):
         form_data = {
             "full_name": "Sneha Kadam",
             "email": "sneha.kadam@asmedu.org",
-            "roll_number": "2026MCA004",
+            "roll_number": "263104",
             "department": self.dept.id,
             "academic_year": "1st Year",
             "section": "A",
@@ -272,7 +272,7 @@ class FinalRegistrationTestSuite(TestCase):
         form_data = {
             "full_name": "Vikram Shinde",
             "email": "vikram.shinde@asmedu.org",
-            "roll_number": "2026MCA005",
+            "roll_number": "263105",
             "department": self.dept.id,
             "academic_year": "1st Year",
             "section": "A",
@@ -286,13 +286,13 @@ class FinalRegistrationTestSuite(TestCase):
         user = form.save()
         self.assertFalse(user.is_password_set)
         self.assertFalse(user.has_usable_password())
-        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_active)  # Pending OTP verification
         self.assertEqual(user.role, User.Role.STUDENT)
 
         profile = user.student_profile
         self.assertIsNone(profile.mentor)
         self.assertIsNone(profile.class_teacher)
-        self.assertEqual(profile.roll_number, "2026MCA005")
+        self.assertEqual(profile.roll_number, "263105")
 
     # -----------------------------------------------------------------------
     # TEST 9: Student registration generates and sends 6-digit OTP via Brevo API
@@ -306,7 +306,7 @@ class FinalRegistrationTestSuite(TestCase):
             {
                 "full_name": "Aditya Rao",
                 "email": "aditya.rao@asmedu.org",
-                "roll_number": "2026MCA006",
+                "roll_number": "263106",
                 "department": self.dept.id,
                 "academic_year": "1st Year",
                 "section": "A",
@@ -548,27 +548,31 @@ class FinalRegistrationTestSuite(TestCase):
     # -----------------------------------------------------------------------
     # TEST 17: Public registration does NOT allow creating staff accounts
     # -----------------------------------------------------------------------
-    def test_17_public_registration_does_not_allow_creating_staff_accounts(self):
-        # Unauthenticated attempt to submit staff registration is blocked
+    @patch("accounts.services.brevo_email.urllib.request.urlopen")
+    def test_17_public_registration_does_not_grant_immediate_staff_accounts(self, mock_urlopen):
+        mock_urlopen.return_value.__enter__.return_value.getcode.return_value = 201
+        # Public staff registration creates a StaffRegistrationRequest pending OTP & admin approval, NOT an active User
         response = self.client.post(
             reverse("accounts:register_staff"),
             {
-                "full_name": "Unauthorized Faculty",
-                "email": "unauthorized@asmedu.org",
-                "staff_id": "MCA-ATTEMPT-01",
-                "role": User.Role.MENTOR,
+                "full_name": "Pending Faculty",
+                "official_email": "pending.faculty@asmedu.org",
+                "employee_id": "MCA-ATTEMPT-01",
+                "requested_role": User.Role.MENTOR,
+                "department": self.dept.id,
+                "terms_accepted": "on",
             },
         )
         self.assertEqual(response.status_code, 302)
-        self.assertIn("login", response.url)
-        self.assertFalse(User.objects.filter(email="unauthorized@asmedu.org").exists())
+        self.assertIn("verify-otp", response.url)
+        self.assertFalse(User.objects.filter(email="pending.faculty@asmedu.org").exists())
 
-        # Unauthenticated GET displays administrative restriction notice
+        # Unauthenticated GET displays public Staff Registration form
         response_get = self.client.get(reverse("accounts:register_staff"))
         self.assertEqual(response_get.status_code, 200)
-        self.assertContains(response_get, "Staff and Faculty accounts cannot be registered publicly")
+        self.assertContains(response_get, "Create Your Staff Account")
 
-        # Student user attempt to access staff registration is blocked
+        # Student user attempt to access staff registration redirects to dashboard
         student_user = User.objects.create_user(
             username="student_user@asmedu.org",
             email="student_user@asmedu.org",

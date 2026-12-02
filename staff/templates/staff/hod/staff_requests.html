@@ -1,0 +1,143 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}Staff Registration Approvals – LeaveEase{% endblock %}
+{% block page_title %}Staff Registration Approvals{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+        <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700; color: #0f2b4c; margin: 0 0 4px 0;">
+                Pending Staff Registrations
+            </h2>
+            <p style="color: var(--color-gray-500); font-size: 0.86rem; margin: 0;">
+                Review email-verified staff applications, verify institutional credentials, and assign the authorized staff role before granting dashboard access.
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <span class="badge badge--pending" style="font-size: 0.88rem; padding: 6px 14px;">
+                {{ pending_count }} Awaiting Approval
+            </span>
+            <a href="{% url 'staff:hod_staff' %}" class="btn btn--outline btn--sm">
+                &larr; Staff Directory
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if pending_requests %}
+<div class="card" style="margin-bottom: 28px;">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Full Name</th>
+                    <th>Official Email</th>
+                    <th>Employee ID</th>
+                    <th>Requested Role</th>
+                    <th>Department</th>
+                    <th>Mobile Number</th>
+                    <th>Review &amp; Decision</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in pending_requests %}
+                <tr>
+                    <td>
+                        <strong>{{ req.full_name }}</strong>
+                        <div style="font-size: 0.76rem; color: #15803d; font-weight: 600;">&#10004; Email Verified</div>
+                    </td>
+                    <td>{{ req.official_email }}</td>
+                    <td><code>{{ req.employee_id }}</code></td>
+                    <td><span class="badge badge--pending">{{ req.get_requested_role_display }}</span></td>
+                    <td>{{ req.department.name }} ({{ req.department.code }})</td>
+                    <td>{{ req.mobile_number|default:"Not provided" }}</td>
+                    <td style="min-width: 280px;">
+                        <form method="post" action="{% url 'staff:hod_review_staff_request' req.pk %}">
+                            {% csrf_token %}
+                            <div style="margin-bottom: 8px;">
+                                <label style="font-size: 0.76rem; font-weight: 600; color: #0f2b4c; display: block; margin-bottom: 3px;">
+                                    Assign Authorized Role
+                                </label>
+                                <select name="assigned_role" style="width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.85rem;">
+                                    {% for val, label in role_choices %}
+                                    <option value="{{ val }}" {% if req.requested_role == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <textarea name="admin_remarks" rows="2" placeholder="Administrator remarks (required if rejecting)..." style="width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.82rem;"></textarea>
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <button type="submit" name="action" value="APPROVE" class="btn btn--success btn--sm" style="flex: 1;">
+                                    &#10004; Approve
+                                </button>
+                                <button type="submit" name="action" value="REJECT" class="btn btn--danger btn--sm" style="flex: 1;">
+                                    &#10006; Reject
+                                </button>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 36px 24px; color: var(--color-gray-500); margin-bottom: 28px;">
+    <p style="font-size: 1rem; margin: 0;">No pending staff registration requests awaiting approval.</p>
+</div>
+{% endif %}
+
+<!-- Approval & Rejection History -->
+<div class="card">
+    <h3 class="card__title" style="color: #0f2b4c; margin-bottom: 14px;">
+        Approved &amp; Rejected Registration History
+    </h3>
+    {% if history_requests %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Full Name</th>
+                    <th>Official Email</th>
+                    <th>Employee ID</th>
+                    <th>Requested Role</th>
+                    <th>Department</th>
+                    <th>Mobile</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                    <th>Reviewed By</th>
+                    <th>Reviewed At</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history_requests %}
+                <tr>
+                    <td><strong>{{ item.full_name }}</strong></td>
+                    <td>{{ item.official_email }}</td>
+                    <td><code>{{ item.employee_id }}</code></td>
+                    <td>{{ item.get_requested_role_display }}</td>
+                    <td>{{ item.department.name }} ({{ item.department.code }})</td>
+                    <td>{{ item.mobile_number|default:"-" }}</td>
+                    <td>
+                        {% if item.status == 'APPROVED' %}
+                            <span class="badge badge--approved">Approved</span>
+                        {% else %}
+                            <span class="badge badge--rejected">Rejected</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.admin_remarks|default:"-" }}</td>
+                    <td>{{ item.reviewed_by.get_full_name|default:item.reviewed_by.username|default:"-" }}</td>
+                    <td>{{ item.reviewed_at|date:"d M Y, H:i"|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color: var(--color-gray-500); margin: 0;">No reviewed staff registration history yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

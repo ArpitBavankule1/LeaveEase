@@ -45,7 +45,11 @@ def generate_secure_otp() -> str:
     return f"{rng.randint(100000, 999999)}"
 
 
-def check_rate_limits(email: str, ip_address: Optional[str] = None) -> Tuple[bool, str]:
+def check_rate_limits(
+    email: str,
+    ip_address: Optional[str] = None,
+    purpose: Optional[str] = None,
+) -> Tuple[bool, str]:
     """
     Enforces cooldown and volume rate limits for OTP generation.
 
@@ -55,13 +59,14 @@ def check_rate_limits(email: str, ip_address: Optional[str] = None) -> Tuple[boo
     normalized = normalize_email(email)
     now = timezone.now()
 
+    base_qs = EmailOTP.objects.filter(email=normalized)
+    if purpose:
+        base_qs = base_qs.filter(purpose=purpose)
+
     # 1. Check 60-second resend cooldown
     cooldown_threshold = now - datetime.timedelta(seconds=RESEND_COOLDOWN_SECONDS)
     recent_otp = (
-        EmailOTP.objects.filter(
-            email=normalized,
-            created_at__gte=cooldown_threshold,
-        )
+        base_qs.filter(created_at__gte=cooldown_threshold)
         .order_by("-created_at")
         .first()
     )
@@ -73,10 +78,7 @@ def check_rate_limits(email: str, ip_address: Optional[str] = None) -> Tuple[boo
 
     # 2. Check rolling window volume limit (max 5 requests per 15 minutes)
     window_threshold = now - datetime.timedelta(minutes=RATE_LIMIT_WINDOW_MINUTES)
-    recent_requests_count = EmailOTP.objects.filter(
-        email=normalized,
-        created_at__gte=window_threshold,
-    ).count()
+    recent_requests_count = base_qs.filter(created_at__gte=window_threshold).count()
 
     if recent_requests_count >= MAX_REQUESTS_IN_WINDOW:
         return (
@@ -110,7 +112,7 @@ def create_and_send_otp(
         return False, "A valid email address is required.", None
 
     # Check cooldown and rate limits
-    allowed, rate_err = check_rate_limits(normalized, ip_address=ip_address)
+    allowed, rate_err = check_rate_limits(normalized, ip_address=ip_address, purpose=purpose)
     if not allowed:
         return False, rate_err, None
 

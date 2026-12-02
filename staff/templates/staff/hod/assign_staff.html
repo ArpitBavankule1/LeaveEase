@@ -57,6 +57,13 @@
                 <ul class="errorlist">{% for err in form.class_teacher.errors %}<li>{{ err }}</li>{% endfor %}</ul>
                 {% endif %}
             </div>
+            <div class="form-group" style="flex: 1;">
+                <label for="id_hod">HOD (for Department Assignment)</label>
+                {{ form.hod }}
+                {% if form.hod.errors %}
+                <ul class="errorlist">{% for err in form.hod.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
         </div>
 
         <div class="form-row">

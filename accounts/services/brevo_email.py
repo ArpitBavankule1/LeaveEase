@@ -145,18 +145,15 @@ def build_otp_email_text(otp: str) -> str:
     )
 
 
-def send_otp_email(recipient_email: str, otp: str) -> Tuple[bool, str]:
+def _post_brevo_email(
+    recipient_email: str,
+    subject: str,
+    html_content: str,
+    text_content: str,
+) -> Tuple[bool, str]:
     """
-    Sends the OTP transactional email via the Brevo HTTP API.
-
-    Parameters:
-        recipient_email (str): The verified destination address.
-        otp (str): The 6-digit plain-text OTP to transmit.
-
-    Returns:
-        (success: bool, error_message: str):
-            success: True if Brevo accepted the email for delivery (HTTP 201/200).
-            error_message: User-safe error description on failure, or empty string on success.
+    Dispatches a transactional email via the Brevo HTTP API.
+    Returns (success: bool, error_message: str).
     """
     api_key, sender_email, sender_name = get_brevo_config()
 
@@ -174,9 +171,9 @@ def send_otp_email(recipient_email: str, otp: str) -> Tuple[bool, str]:
                 "email": recipient_email,
             }
         ],
-        "subject": EMAIL_SUBJECT,
-        "htmlContent": build_otp_email_html(otp, recipient_email),
-        "textContent": build_otp_email_text(otp),
+        "subject": subject,
+        "htmlContent": html_content,
+        "textContent": text_content,
     }
 
     headers = {
@@ -196,11 +193,10 @@ def send_otp_email(recipient_email: str, otp: str) -> Tuple[bool, str]:
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SECONDS) as response:
             status_code = response.getcode()
             if status_code in (200, 201, 202):
-                logger.info("Successfully dispatched OTP email via Brevo to %s", recipient_email)
+                logger.info("Successfully dispatched email via Brevo to %s", recipient_email)
                 return True, ""
-            else:
-                logger.error("Brevo API returned non-success HTTP status %d", status_code)
-                return False, "Failed to deliver verification email. Please try again."
+            logger.error("Brevo API returned non-success HTTP status %d", status_code)
+            return False, "Failed to deliver email. Please try again."
 
     except urllib.error.HTTPError as http_err:
         try:
@@ -220,6 +216,120 @@ def send_otp_email(recipient_email: str, otp: str) -> Tuple[bool, str]:
         logger.error("Brevo API request timed out after %d seconds.", HTTP_TIMEOUT_SECONDS)
         return False, "Email service timed out. Please try again."
 
-    except Exception as exc:
+    except Exception:
         logger.exception("Unexpected error occurred while dispatching email via Brevo.")
         return False, "An unexpected error occurred while sending email. Please try again."
+
+
+def send_otp_email(recipient_email: str, otp: str) -> Tuple[bool, str]:
+    """
+    Sends the OTP transactional email via the Brevo HTTP API.
+    """
+    return _post_brevo_email(
+        recipient_email=recipient_email,
+        subject=EMAIL_SUBJECT,
+        html_content=build_otp_email_html(otp, recipient_email),
+        text_content=build_otp_email_text(otp),
+    )
+
+
+def send_staff_approval_email(
+    recipient_email: str,
+    full_name: str,
+    assigned_role_display: str,
+) -> Tuple[bool, str]:
+    """
+    Sends a notification email via Brevo when an administrator approves a staff registration.
+    """
+    from html import escape
+    safe_name = escape(full_name or "Faculty Member")
+    safe_role = escape(assigned_role_display or "Staff")
+    subject = "LeaveEase Staff Registration Approved – ASM Institution"
+    html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;background-color:#f4f7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 15px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0;">
+        <tr>
+          <td style="background-color:#0f2b4c;padding:24px 32px;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#cbd5e1;margin-bottom:4px;">ASM Institution</div>
+            <h1 style="margin:0;font-size:24px;color:#ffffff;">Leave<span style="color:#22c55e;">Ease</span></h1>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:32px;">
+            <p style="margin-top:0;">Dear <strong>{safe_name}</strong>,</p>
+            <p>Your staff registration for <strong>LeaveEase (ASM Institution)</strong> has been <strong>approved</strong> by the administrator.</p>
+            <p><strong>Assigned Role:</strong> {safe_role}</p>
+            <div style="background:#f0fdf4;border-left:4px solid #16a34a;padding:12px 16px;border-radius:4px;margin:20px 0;">
+              <strong>First-Time Login Instructions:</strong><br>
+              A separate 6-digit one-time verification code (OTP) has been dispatched to your email. Use your registered email address as the username and the 6-digit OTP as your temporary password to sign in and set your own permanent password.
+            </div>
+            <p style="margin-bottom:0;">Regards,<br><strong>LeaveEase Administration</strong><br>ASM Institution</p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>"""
+    text_content = (
+        f"Dear {full_name or 'Faculty Member'},\n\n"
+        "Your staff registration for LeaveEase (ASM Institution) has been approved by the administrator.\n"
+        f"Assigned Role: {assigned_role_display}\n\n"
+        "A separate 6-digit OTP has been sent to your email. Sign in with your registered email and the 6-digit OTP "
+        "to set your permanent password.\n\n"
+        "Regards,\nLeaveEase Administration\nASM Institution\n"
+    )
+    return _post_brevo_email(recipient_email, subject, html_content, text_content)
+
+
+def send_staff_rejection_email(
+    recipient_email: str,
+    full_name: str,
+    remarks: str = "",
+) -> Tuple[bool, str]:
+    """
+    Sends a safe rejection notification email via Brevo when an administrator rejects a staff registration.
+    """
+    from html import escape
+    safe_name = escape(full_name or "Applicant")
+    safe_remarks = escape(remarks.strip()) if remarks else "Please contact the institution administrator for further details."
+    subject = "LeaveEase Staff Registration Update – ASM Institution"
+    html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;background-color:#f4f7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 15px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0;">
+        <tr>
+          <td style="background-color:#0f2b4c;padding:24px 32px;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#cbd5e1;margin-bottom:4px;">ASM Institution</div>
+            <h1 style="margin:0;font-size:24px;color:#ffffff;">Leave<span style="color:#22c55e;">Ease</span></h1>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:32px;">
+            <p style="margin-top:0;">Dear <strong>{safe_name}</strong>,</p>
+            <p>Thank you for submitting your staff registration request for <strong>LeaveEase (ASM Institution)</strong>.</p>
+            <p>After administrative review, your registration request could not be approved at this time.</p>
+            <div style="background:#f8fafc;border-left:4px solid #64748b;padding:12px 16px;border-radius:4px;margin:20px 0;">
+              <strong>Administrator Remarks:</strong><br>{safe_remarks}
+            </div>
+            <p style="margin-bottom:0;">Regards,<br><strong>LeaveEase Administration</strong><br>ASM Institution</p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>"""
+    text_content = (
+        f"Dear {full_name or 'Applicant'},\n\n"
+        "Thank you for submitting your staff registration request for LeaveEase (ASM Institution).\n"
+        "After administrative review, your registration request could not be approved at this time.\n"
+        f"Administrator Remarks: {remarks.strip() if remarks else 'Please contact the institution administrator for further details.'}\n\n"
+        "Regards,\nLeaveEase Administration\nASM Institution\n"
+    )
+    return _post_brevo_email(recipient_email, subject, html_content, text_content)

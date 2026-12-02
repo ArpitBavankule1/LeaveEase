@@ -1,29 +1,27 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Check Your Email – LeaveEase | ASM Group of Institutes{% endblock %}
+{% block title %}Check Your Email – LeaveEase | ASM Institution{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/portal_auth.css' %}">
+{% endblock %}
 
 {% block body %}
-<div class="auth-page">
-    <div class="auth-card" style="max-width: 580px;">
-        <!-- ASM Official Logo & LeaveEase Branding -->
-        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
-            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
-                <a href="{% url 'core:home' %}" title="LeaveEase Home">
-                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 85px; width: auto; object-fit: contain;">
+<div class="portal-auth-page">
+    <div class="portal-card portal-card--narrow">
+        <div class="portal-brand">
+            <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                <img src="{% static 'images/asm_logo.png' %}" alt="ASM Institution" class="portal-brand__logo">
+            </a>
+            <div class="portal-brand__org">A Project by ASM Institution</div>
+            <div class="portal-brand__wordmark">
+                <a href="{% url 'core:home' %}" style="text-decoration: none; color: inherit;">
+                    Leave<span>Ease</span>
                 </a>
             </div>
-            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
-                Audyogik Shikshan Mandal (ASM Group)
-            </div>
-            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.75rem; letter-spacing: -0.5px;">
-                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
-                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
-                </a>
-            </h1>
-            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
-                Account Created Successfully &bull; Email Verification Dispatched
-            </p>
+            <p class="portal-brand__system">College Leave Application Management System</p>
+            <h1 class="portal-page-title">Check Your Email</h1>
         </div>
 
         {% if messages %}
@@ -34,57 +32,67 @@
         </ul>
         {% endif %}
 
-        <!-- Success Email Box -->
-        <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 22px;">
-            <div style="font-size: 2.2rem; margin-bottom: 8px;">&#9993;</div>
-            <h2 style="font-size: 1.15rem; font-weight: 700; color: #166534; margin: 0 0 6px 0;">
+        <div class="portal-notice" style="text-align: center;">
+            <div style="font-size: 2rem; margin-bottom: 6px;">&#9993;</div>
+            <p style="margin: 0 0 8px 0; font-weight: 700; font-size: 1rem; color: #14532d;">
                 A 6-Digit OTP Has Been Dispatched
-            </h2>
-            <p style="font-size: 0.88rem; color: #374151; margin: 0 0 10px 0;">
-                We have sent an authentication code to your institutional email:
+            </p>
+            <p style="margin: 0 0 10px 0; font-size: 0.88rem; color: #334155;">
+                Please check your institutional inbox for the verification code sent to:
             </p>
             {% if email %}
-            <div style="display: inline-block; background-color: #ffffff; border: 1px dashed #48bb78; border-radius: 6px; padding: 6px 16px; font-weight: 700; color: #0072bc; font-size: 0.95rem;">
+            <div style="display: inline-block; background: #ffffff; border: 1px dashed #16a34a; border-radius: 6px; padding: 6px 16px; font-weight: 700; color: #0f2b4c;">
                 {{ email }}
             </div>
             {% endif %}
         </div>
 
-        <!-- Next Steps Card -->
-        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 20px; margin-bottom: 24px;">
-            <h3 style="font-size: 0.9rem; font-weight: 700; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 12px 0;">
-                How to Complete Your Login:
-            </h3>
-            <ol style="margin: 0; padding-left: 20px; font-size: 0.85rem; color: #475569; line-height: 1.6;">
-                <li>Check your email inbox (and junk / spam folder) for an email from <strong>LeaveEase - ASM Institution</strong>.</li>
-                <li>Copy the <strong>6-digit OTP verification code</strong>. (Valid for <strong>5 minutes</strong>).</li>
-                <li>Click <strong>Proceed to Login</strong> below.</li>
-                <li>Enter your <strong>College Email Address</strong> as your Username.</li>
-                <li>Enter the <strong>6-digit OTP</strong> into the Password field.</li>
-                <li>You will immediately be directed to establish your permanent password (minimum 12 characters).</li>
-            </ol>
+        {% if email and form %}
+        <div class="portal-section">
+            <h2 class="portal-section__title">Verify Email &amp; Activate Student Account</h2>
+            <form method="post" action="{% url 'accounts:check_email' %}?email={{ email|urlencode }}">
+                {% csrf_token %}
+                <input type="hidden" name="email" value="{{ email }}">
+                <div class="form-group">
+                    <label for="id_otp">Enter 6-Digit OTP <span class="portal-req">*</span></label>
+                    {{ form.otp }}
+                    {% if form.otp.errors %}
+                    <ul class="errorlist">{% for err in form.otp.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                    {% endif %}
+                    <small style="display: block; margin-top: 6px; font-size: 0.78rem; color: #64748b; text-align: center;">
+                        Valid for 5 minutes &bull; Single-use only
+                    </small>
+                </div>
+                <button type="submit" class="portal-btn-green portal-btn-block">
+                    Verify OTP &amp; Proceed to Set Password &rarr;
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
+        <div class="portal-notice portal-notice--navy">
+            <strong>Alternative First-Time Login:</strong> You may also open the Login page, enter your <strong>Registered Email Address</strong> as Username, and enter the <strong>6-digit OTP</strong> in the Password field.
         </div>
 
-        <!-- Action Buttons -->
-        <div style="display: flex; flex-direction: column; gap: 12px;">
-            <a href="{% url 'accounts:login' %}{% if email %}?email={{ email|urlencode }}&registered=1{% endif %}" class="btn btn--primary btn--block" style="text-align: center; padding: 12px; font-size: 0.95rem; font-weight: 700; text-decoration: none;">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <a href="{% url 'accounts:login' %}{% if email %}?email={{ email|urlencode }}&registered=1{% endif %}" class="portal-btn-navy portal-btn-block">
                 Proceed to Login with 6-Digit OTP &rarr;
             </a>
 
             {% if email %}
-            <form method="post" action="{% url 'accounts:resend_otp' %}" style="text-align: center; margin-top: 4px;">
+            <form method="post" action="{% url 'accounts:resend_otp' %}" style="text-align: center;">
                 {% csrf_token %}
                 <input type="hidden" name="email" value="{{ email }}">
-                <button type="submit" class="btn btn--outline" style="font-size: 0.85rem; padding: 8px 16px; cursor: pointer;">
-                    &#8634; Resend Verification Code
+                <button type="submit" class="btn btn--outline" style="font-size: 0.86rem; padding: 8px 16px; cursor: pointer;">
+                    &#8634; Resend Verification Code (60s cooldown)
                 </button>
             </form>
             {% endif %}
         </div>
 
-        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
-            <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
-                <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
+        <div class="auth-card__footer" style="margin-top: 22px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+            <a href="{% url 'core:home' %}" class="auth-home-footer-link" style="color: #0f2b4c;">
+                &#8592; Return to Home Page
             </a>
         </div>
     </div>

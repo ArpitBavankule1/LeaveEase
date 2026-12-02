@@ -21,6 +21,8 @@ from django.contrib.auth import REDIRECT_FIELD_NAME
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 
+from .models import is_unapproved_staff_user
+
 
 def role_required(*allowed_roles):
     """
@@ -43,13 +45,21 @@ def role_required(*allowed_roles):
             if session.get('requires_password_update') or not getattr(request.user, 'is_password_set', True):
                 return redirect('/accounts/set-password/')
 
-            if not request.user.is_active:
+            if getattr(request.user, 'is_deleted', False) or not request.user.is_active:
                 return HttpResponseForbidden(
                     '<h1>403 Forbidden</h1>'
-                    '<p>Your account is inactive. Please contact your administrator.</p>'
+                    '<p>Your account is inactive or removed. Please contact your administrator.</p>'
                 )
 
-            if request.user.role not in allowed_roles:
+            # Defense-in-depth: block pending or rejected staff registration requests
+            if is_unapproved_staff_user(request.user):
+                return HttpResponseForbidden(
+                    '<h1>403 Forbidden</h1>'
+                    '<p>Your staff registration has not been approved by an administrator.</p>'
+                )
+
+            is_admin_override = request.user.is_superuser and 'HOD' in allowed_roles
+            if request.user.role not in allowed_roles and not is_admin_override:
                 return HttpResponseForbidden(
                     '<h1>403 Forbidden</h1>'
                     f'<p>Access denied. This page is restricted to: {", ".join(allowed_roles)}.</p>'

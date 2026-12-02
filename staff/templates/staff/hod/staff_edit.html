@@ -1,0 +1,103 @@
+{% extends "staff/hod/base_hod.html" %}
+
+{% block title %}{{ page_heading }} – LeaveEase{% endblock %}
+{% block page_title %}{{ page_heading }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+    <a href="{% url 'staff:hod_staff_detail' staff_user.pk %}" class="btn btn--outline btn--sm">&larr; Back to Staff Profile</a>
+</div>
+
+<form method="post" action="" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <ul class="non-field-errors">{{ form.non_field_errors }}</ul>
+    {% endif %}
+
+    <!-- Staff Photograph Upload Panel -->
+    <div class="section-card" style="border-top: 3px solid #16a34a;">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Staff Photograph Upload</h3>
+            <span class="badge badge--info">{{ staff_profile.staff_id|default:staff_user.username }}</span>
+        </div>
+        <div class="profile-photo-panel">
+            <div class="profile-avatar--passport">
+                {% if staff_profile and staff_profile.profile_photo %}
+                    <img src="{% url 'staff:staff_photo' staff_profile.pk %}" alt="Staff Photograph">
+                {% else %}
+                    {{ staff_user.first_name|slice:":1"|default:"F"|upper }}{{ staff_user.last_name|slice:":1"|default:""|upper }}
+                {% endif %}
+            </div>
+            <div class="photo-upload-box">
+                <label for="{{ form.profile_photo.id_for_label }}">Upload / Replace Staff Photograph</label>
+                {{ form.profile_photo }}
+                <span class="photo-upload-box__hint">
+                    Supported formats: <strong>JPG, JPEG, PNG, WEBP</strong> &bull; Max size: <strong>2 MB</strong>. Leave empty to keep current photo.
+                </span>
+                {{ form.profile_photo.errors }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Staff Details -->
+    <div class="section-card">
+        <div class="section-card__header">
+            <h3 class="section-card__title">Faculty Identity, Role &amp; Assignments</h3>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.full_name.id_for_label }}">Full Name <span class="portal-req">*</span></label>
+                {{ form.full_name }}
+                {{ form.full_name.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.staff_id.id_for_label }}">Employee ID <span class="portal-req">*</span></label>
+                {{ form.staff_id }}
+                {{ form.staff_id.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.email.id_for_label }}">Official Email ID <span class="portal-req">*</span></label>
+                {{ form.email }}
+                {{ form.email.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.mobile_number.id_for_label }}">Mobile Number</label>
+                {{ form.mobile_number }}
+                {{ form.mobile_number.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.role.id_for_label }}">Assigned Role <span class="portal-req">*</span></label>
+                {{ form.role }}
+                {{ form.role.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.department.id_for_label }}">Department <span class="portal-req">*</span></label>
+                {{ form.department }}
+                {{ form.department.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.designation.id_for_label }}">Designation</label>
+                {{ form.designation }}
+                {{ form.designation.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.assigned_division.id_for_label }}">Assigned Division</label>
+                {{ form.assigned_division }}
+                {{ form.assigned_division.errors }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.assigned_batch.id_for_label }}">Assigned Batch</label>
+                {{ form.assigned_batch }}
+                {{ form.assigned_batch.errors }}
+            </div>
+        </div>
+    </div>
+
+    <div class="section-card" style="background: #f8fafc;">
+        <div class="action-bar" style="justify-content: flex-end;">
+            <a href="{% url 'staff:hod_staff_detail' staff_user.pk %}" class="btn btn--secondary">Cancel</a>
+            <button type="submit" class="btn btn--primary">Save Staff Profile</button>
+        </div>
+    </div>
+</form>
+{% endblock %}

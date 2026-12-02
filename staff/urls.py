@@ -43,7 +43,14 @@ urlpatterns = [
     path('hod/application/<int:pk>/', views.hod_application_detail, name='hod_application_detail'),
     path('hod/students/', views.hod_student_management, name='hod_students'),
     path('hod/students/<int:pk>/', views.hod_student_detail, name='hod_student_detail'),
+    path('hod/students/<int:pk>/edit/', views.hod_student_edit, name='hod_student_edit'),
+    path('hod/students/<int:pk>/lifecycle/<str:action>/', views.hod_student_lifecycle, name='hod_student_lifecycle'),
     path('hod/staff/', views.hod_staff_management, name='hod_staff'),
+    path('hod/staff/<int:pk>/detail/', views.hod_staff_detail, name='hod_staff_detail'),
+    path('hod/staff/<int:pk>/edit/', views.hod_staff_edit, name='hod_staff_edit'),
+    path('hod/staff/<int:pk>/lifecycle/<str:action>/', views.hod_staff_lifecycle, name='hod_staff_lifecycle'),
+    path('hod/staff/requests/', views.hod_staff_requests, name='hod_staff_requests'),
+    path('hod/staff/requests/<int:pk>/review/', views.hod_review_staff_request, name='hod_review_staff_request'),
     path('hod/staff/create/', views.hod_create_staff, name='hod_create_staff'),
     path('hod/staff/assign/', views.hod_assign_staff, name='hod_assign_staff'),
     path('hod/calendar/', views.hod_calendar, name='hod_calendar'),
@@ -52,6 +59,7 @@ urlpatterns = [
     path('hod/attendance/<int:pk>/edit/', views.hod_attendance_edit, name='hod_attendance_edit'),
     path('hod/reports/', views.hod_reports, name='hod_reports'),
 
-    # Secure proof document download
+    # Protected photographs & proof document download
+    path('photo/<int:pk>/', views.staff_photo_view, name='staff_photo'),
     path('document/<int:pk>/download/', views.download_document, name='download_document'),
 ]

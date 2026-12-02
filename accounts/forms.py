@@ -13,13 +13,80 @@ Forms
 - **StudentProfileForm** : Lets students update their own profile.
 """
 
+import re
+
 from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 
-from accounts.models import Department, User
+from accounts.models import Department, EmailOTP, StaffRegistrationRequest, User, is_unapproved_staff_user
 from students.models import StudentProfile
 from staff.models import StaffProfile
+
+
+# ---------------------------------------------------------------------------
+# Configured Academic Options & Shared Validation Helpers
+# ---------------------------------------------------------------------------
+
+CONFIGURED_ACADEMIC_YEARS = [
+    ('1st Year', '1st Year'),
+    ('2nd Year', '2nd Year'),
+]
+
+CONFIGURED_CLASS_DIVISIONS = [
+    ('A', 'Division A'),
+    ('B', 'Division B'),
+    ('C', 'Division C'),
+]
+
+CONFIGURED_BATCHES = [
+    ('2026-2028', '2026-2028'),
+    ('2025-2027', '2025-2027'),
+    ('2024-2026', '2024-2026'),
+    ('2023-2027', '2023-2027'),
+]
+
+
+def validate_person_name(raw_name: str) -> str:
+    """Validates a full name (must contain alphabetic characters only; digits are rejected)."""
+    name = (raw_name or '').strip()
+    if len(name) < 2:
+        raise forms.ValidationError('Please enter a valid full name (at least 2 characters).')
+    if re.search(r'\d', name):
+        raise forms.ValidationError('Full Name must contain characters only; numbers are not allowed.')
+    if not re.match(r"^[A-Za-z][A-Za-z\s.'-]{1,149}$", name) or len(re.findall(r'[A-Za-z]', name)) < 2:
+        raise forms.ValidationError('Full Name must contain valid alphabetic characters only.')
+    return ' '.join(name.split())
+
+
+def validate_indian_mobile(raw_mobile: str) -> str:
+    """Normalizes and validates a 10-digit Indian mobile number (digits only)."""
+    raw = (raw_mobile or '').strip()
+    if re.search(r'[A-Za-z]', raw) or not re.match(r'^[\d\s\-+]+$', raw):
+        raise forms.ValidationError('Mobile number must contain numbers only; text or characters are not allowed.')
+    num = re.sub(r'[\s\-+]', '', raw)
+    if num.startswith('91') and len(num) == 12:
+        num = num[2:]
+    if not re.match(r'^[6-9]\d{9}$', num):
+        raise forms.ValidationError('Enter a valid 10-digit Indian mobile number (numbers only, e.g. 9876543210).')
+    return num
+
+
+def split_full_name(full_name: str):
+    """Splits full_name into (first_name, last_name)."""
+    parts = full_name.strip().split(' ', 1)
+    return parts[0], (parts[1] if len(parts) > 1 else '')
+
+
+def generate_unique_username(base_email: str) -> str:
+    """Generates a unique username derived from email."""
+    username = base_email
+    counter = 1
+    while User.objects.filter(username__iexact=username).exists():
+        username = f"{base_email}_{counter}"
+        counter += 1
+    return username
 
 
 # ---------------------------------------------------------------------------
@@ -103,9 +170,51 @@ class LoginForm(forms.Form):
         )
 
         if existing_user is None:
+            # Surface safe status messages for pending or rejected public staff registrations
+            staff_req = (
+                StaffRegistrationRequest.objects
+                .filter(official_email__iexact=identifier)
+                .order_by('-created_at')
+                .first()
+            )
+            if staff_req:
+                if staff_req.status == StaffRegistrationRequest.Status.PENDING_EMAIL_VERIFICATION:
+                    raise forms.ValidationError(
+                        'Please verify your email address using the 6-digit OTP sent to your official email.'
+                    )
+                if staff_req.status == StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL:
+                    raise forms.ValidationError(
+                        'Your staff registration is awaiting administrator approval. You cannot log in yet.'
+                    )
+                if staff_req.status == StaffRegistrationRequest.Status.REJECTED:
+                    raise forms.ValidationError(
+                        'Your staff registration request was not approved. Please contact the administrator.'
+                    )
             raise forms.ValidationError('Invalid email/username or password.')
 
-        if not existing_user.is_active:
+        if getattr(existing_user, 'is_deleted', False):
+            raise forms.ValidationError(
+                'This account has been deactivated or removed. Contact the administrator.'
+            )
+
+        # Block any staff user linked to a non-approved registration request or inactive status
+        if existing_user.role in (User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD):
+            if is_unapproved_staff_user(existing_user):
+                raise forms.ValidationError(
+                    'Your staff account is not approved for login.'
+                )
+            if not existing_user.is_active:
+                raise forms.ValidationError('This account is inactive.')
+
+        # Pending-verification student (is_active=False, is_password_set=False) activates only on valid OTP
+        is_pending_student = (
+            existing_user.role == User.Role.STUDENT
+            and not existing_user.is_active
+            and not getattr(existing_user, 'is_password_set', True)
+            and hasattr(existing_user, 'student_profile')
+        )
+
+        if not existing_user.is_active and not is_pending_student:
             raise forms.ValidationError('This account is inactive.')
 
         # FIRST LOGIN VIA BREVO OTP: If permanent password has not been established yet
@@ -116,6 +225,10 @@ class LoginForm(forms.Form):
                 raise forms.ValidationError(
                     msg or 'Invalid or expired 6-digit verification OTP. If your code expired, please request a new one.'
                 )
+            if is_pending_student:
+                with transaction.atomic():
+                    existing_user.is_active = True
+                    existing_user.save(update_fields=['is_active'])
             cleaned['user'] = existing_user
             cleaned['requires_password_setup'] = True
             return cleaned
@@ -155,9 +268,10 @@ class VerifyOTPForm(forms.Form):
         }),
     )
 
-    def __init__(self, *args, email=None, **kwargs):
+    def __init__(self, *args, email=None, purpose=EmailOTP.Purpose.REGISTRATION, **kwargs):
         super().__init__(*args, **kwargs)
         self.email = email
+        self.purpose = purpose
 
     def clean_otp(self):
         otp = self.cleaned_data['otp'].strip()
@@ -165,10 +279,9 @@ class VerifyOTPForm(forms.Form):
             raise forms.ValidationError('Session expired. Please start registration again.')
 
         from accounts.services.otp_service import verify_otp
-        from accounts.models import EmailOTP
 
         is_valid, msg, otp_record = verify_otp(
-            self.email, otp, purpose=EmailOTP.Purpose.REGISTRATION
+            self.email, otp, purpose=self.purpose
         )
         if not is_valid:
             raise forms.ValidationError(msg)
@@ -189,16 +302,16 @@ class UpdatePasswordForm(forms.Form):
     """
 
     new_password = forms.CharField(
-        label='New Permanent Password',
+        label='New Password',
         widget=forms.PasswordInput(attrs={
             'placeholder': 'Enter new password (min. 12 characters)',
             'autofocus': True,
         }),
     )
     confirm_password = forms.CharField(
-        label='Confirm Permanent Password',
+        label='Confirm Password',
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'Confirm your permanent password',
+            'placeholder': 'Confirm your password',
         }),
     )
 
@@ -392,6 +505,8 @@ class StudentRegistrationForm(forms.Form):
         widget=forms.TextInput(attrs={
             'placeholder': 'Enter your full name',
             'autofocus': True,
+            'pattern': r"[A-Za-z][A-Za-z\s.'-]{1,149}",
+            'title': 'Full Name must contain characters only (numbers are not allowed).',
         }),
     )
     email = forms.EmailField(
@@ -405,11 +520,16 @@ class StudentRegistrationForm(forms.Form):
 
     # SECTION B – ACADEMIC INFORMATION
     roll_number = forms.CharField(
-        label='PRN / Enrollment Number',
-        max_length=30,
+        label='Roll No',
+        max_length=6,
+        min_length=6,
         required=True,
         widget=forms.TextInput(attrs={
-            'placeholder': 'e.g. 2026MCA001',
+            'placeholder': 'e.g. 263101',
+            'maxlength': '6',
+            'inputmode': 'numeric',
+            'pattern': r'\d{6}',
+            'title': 'Roll No must be exactly 6 digits (e.g. 263101).',
         }),
     )
     department = forms.ModelChoiceField(
@@ -420,33 +540,19 @@ class StudentRegistrationForm(forms.Form):
     )
     academic_year = forms.ChoiceField(
         label='Academic Year',
-        choices=[
-            ('1st Year', '1st Year'),
-            ('2nd Year', '2nd Year'),
-            ('3rd Year', '3rd Year'),
-            ('4th Year', '4th Year'),
-        ],
+        choices=CONFIGURED_ACADEMIC_YEARS,
         required=True,
         initial='1st Year',
     )
     section = forms.ChoiceField(
         label='Class / Division',
-        choices=[
-            ('A', 'Division A'),
-            ('B', 'Division B'),
-            ('C', 'Division C'),
-        ],
+        choices=CONFIGURED_CLASS_DIVISIONS,
         required=True,
         initial='A',
     )
     batch = forms.ChoiceField(
         label='Batch',
-        choices=[
-            ('2026-2028', '2026-2028'),
-            ('2025-2027', '2025-2027'),
-            ('2024-2026', '2024-2026'),
-            ('2023-2027', '2023-2027'),
-        ],
+        choices=CONFIGURED_BATCHES,
         required=True,
         initial='2026-2028',
     )
@@ -458,7 +564,10 @@ class StudentRegistrationForm(forms.Form):
         required=True,
         widget=forms.TextInput(attrs={
             'placeholder': '10-digit mobile number',
-            'maxlength': '15',
+            'maxlength': '10',
+            'inputmode': 'numeric',
+            'pattern': r'[6-9]\d{9}',
+            'title': 'Enter a valid 10-digit mobile number (numbers only).',
         }),
     )
 
@@ -481,21 +590,7 @@ class StudentRegistrationForm(forms.Form):
         },
     )
 
-    # Legacy fields for backward test compatibility (strictly omitted in student registration template)
-    password = forms.CharField(widget=forms.PasswordInput, required=False)
-    confirm_password = forms.CharField(widget=forms.PasswordInput, required=False)
-
     def __init__(self, *args, **kwargs):
-        # Support legacy test data where first_name and last_name are passed instead of full_name
-        if args and hasattr(args[0], 'get'):
-            data = args[0].copy()
-            if not data.get('full_name') and (data.get('first_name') or data.get('last_name')):
-                data['full_name'] = f"{data.get('first_name', '')} {data.get('last_name', '')}".strip()
-            if 'terms_accepted' not in data and ('password' in data or 'mentor' in data):
-                data['terms_accepted'] = True
-            if not data.get('academic_year'):
-                data['academic_year'] = '1st Year'
-            args = (data,) + args[1:]
         super().__init__(*args, **kwargs)
         self.fields['department'].queryset = Department.objects.all().order_by('name')
         self.fields['department'].label_from_instance = lambda d: f"{d.name} ({d.code})"
@@ -503,56 +598,39 @@ class StudentRegistrationForm(forms.Form):
         if mca_dept and not self.initial.get('department'):
             self.fields['department'].initial = mca_dept
 
+    def clean_full_name(self):
+        return validate_person_name(self.cleaned_data['full_name'])
+
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('An account with this institutional email is already registered.')
+        if StaffRegistrationRequest.objects.filter(
+            official_email__iexact=email
+        ).exclude(status=StaffRegistrationRequest.Status.REJECTED).exists():
+            raise forms.ValidationError('This email address is already associated with an existing registration.')
         return email
 
     def clean_roll_number(self):
-        roll = self.cleaned_data['roll_number'].strip().upper()
+        roll = self.cleaned_data['roll_number'].strip()
+        if not roll:
+            raise forms.ValidationError('Roll No is required.')
+        if not re.match(r'^\d{6}$', roll):
+            raise forms.ValidationError('Roll No must be exactly 6 digits (e.g. 263101).')
         if StudentProfile.objects.filter(roll_number__iexact=roll).exists():
-            raise forms.ValidationError('A student with this PRN / Enrollment Number is already registered.')
+            raise forms.ValidationError('A student with this Roll No is already registered.')
         return roll
 
     def clean_whatsapp_number(self):
-        import re
-        raw = self.cleaned_data['whatsapp_number'].strip()
-        num = re.sub(r'[\s\-+]', '', raw)
-        if num.startswith('91') and len(num) == 12:
-            num = num[2:]
-        if not re.match(r'^[6-9]\d{9}$', num):
-            raise forms.ValidationError('Enter a valid 10-digit Indian mobile number (e.g. 9876543210).')
-        return num
-
-    def clean(self):
-        cleaned = super().clean()
-        pw = self.data.get('password')
-        cpw = self.data.get('confirm_password')
-        if pw or cpw:
-            if pw != cpw:
-                self.add_error('confirm_password', 'Passwords do not match.')
-            if pw and len(pw) < 8:
-                self.add_error('password', 'Password must be at least 8 characters long.')
-        return cleaned
+        return validate_indian_mobile(self.cleaned_data['whatsapp_number'])
 
     def save(self):
-        from django.db import transaction
         from attendance.models import AttendanceRecord
 
         cd = self.cleaned_data
-        full_name = cd['full_name'].strip()
-        parts = full_name.split(' ', 1)
-        first_name = parts[0]
-        last_name = parts[1] if len(parts) > 1 else ''
-
+        first_name, last_name = split_full_name(cd['full_name'])
         email = cd['email']
-        username = self.data.get('username') or email
-        base_username = username
-        counter = 1
-        while User.objects.filter(username=username).exists():
-            username = f"{base_username}_{counter}"
-            counter += 1
+        username = generate_unique_username(email)
 
         with transaction.atomic():
             user = User(
@@ -561,26 +639,13 @@ class StudentRegistrationForm(forms.Form):
                 first_name=first_name,
                 last_name=last_name,
                 role=User.Role.STUDENT,
-                is_active=True,
+                is_active=False,  # Pending OTP verification
                 is_password_set=False,
                 is_staff=False,
                 is_superuser=False,
             )
-            # Legacy test password support
-            if self.data.get('password'):
-                user.set_password(self.data.get('password'))
-                user.is_password_set = True
-            else:
-                user.set_unusable_password()
+            user.set_unusable_password()
             user.save()
-
-            # Mentor/Class Teacher assignment (None by default for self-registration)
-            mentor = None
-            class_teacher = None
-            if self.data.get('mentor'):
-                mentor = User.objects.filter(pk=self.data.get('mentor')).first()
-            if self.data.get('class_teacher'):
-                class_teacher = User.objects.filter(pk=self.data.get('class_teacher')).first()
 
             profile = StudentProfile.objects.create(
                 user=user,
@@ -590,8 +655,8 @@ class StudentRegistrationForm(forms.Form):
                 section=cd['section'],
                 batch=cd['batch'],
                 whatsapp_number=cd['whatsapp_number'],
-                mentor=mentor,
-                class_teacher=class_teacher,
+                mentor=None,
+                class_teacher=None,
             )
 
             AttendanceRecord.objects.get_or_create(
@@ -606,8 +671,356 @@ FinalStudentRegistrationForm = StudentRegistrationForm
 
 
 # ---------------------------------------------------------------------------
-# Admin Staff Creation & Assignment Forms (Admin / HOD Only)
+# Public Staff Registration Form (Requires Email OTP + Admin Approval)
 # ---------------------------------------------------------------------------
+
+STAFF_DIRECTORY = [
+    {
+        'key': 'milind_deshkar',
+        'full_name': 'Prof. Milind Deshkar',
+        'email': 'milinddeshkar@asmedu.org',
+        'mobile': '9503054057',
+    },
+    {
+        'key': 'leena_patil',
+        'full_name': 'Prof. Leena Patil',
+        'email': 'leenapatil@asmedu.org',
+        'mobile': '8308829227',
+    },
+    {
+        'key': 'sudhir_sitanagre',
+        'full_name': 'Prof. Sudhir Sitanagre',
+        'email': 'sudhirsitanagre@asmedu.org',
+        'mobile': '7387011177',
+    },
+    {
+        'key': 'vijaya_jadhav',
+        'full_name': 'Prof. Vijaya Jadhav',
+        'email': 'vijayajadhav@asmedu.org',
+        'mobile': '7028732721',
+    },
+    {
+        'key': 'prasad_mahamuni',
+        'full_name': 'Prof. Prasad Mahamuni',
+        'email': 'prasad.mahamuni@asmedu.org',
+        'mobile': '8766936140',
+    },
+    {
+        'key': 'prashant_kori',
+        'full_name': 'Prof. Prashant Kori',
+        'email': 'prashantkori@asmedu.org',
+        'mobile': '9972401048',
+    },
+    {
+        'key': 'ranjeeta_mondol',
+        'full_name': 'Prof. Ranjeeta Mondol',
+        'email': 'ranjeetamondol@asmedu.org',
+        'mobile': '8269111525',
+    },
+    {
+        'key': 'nandini_umap',
+        'full_name': 'Prof. Nandini Umap',
+        'email': 'nandiniumap@asmedu.org',
+        'mobile': '9763651224',
+    },
+    {
+        'key': 'shivani_dhabadge',
+        'full_name': 'Prof. Shivani Dhabadge',
+        'email': 'shivanidhabadge@asmedu.org',
+        'mobile': '8421873082',
+    },
+    {
+        'key': 'mrunali_koli',
+        'full_name': 'Prof. Mrunali Koli',
+        'email': 'mrunalikoli@asmedu.org',
+        'mobile': '9767037183',
+    },
+    {
+        'key': 'sanjana_pawale',
+        'full_name': 'Prof. Sanjana Pawale',
+        'email': 'sanjanapawale@asmedu.org',
+        'mobile': '7722031638',
+    },
+    {
+        'key': 'swati_sagar',
+        'full_name': 'Prof. Swati Sagar',
+        'email': 'swatisagar@asmedu.org',
+        'mobile': '9860064323',
+    },
+    {
+        'key': 'anjali_yeldi',
+        'full_name': 'Prof. Anjali Yeldi',
+        'email': 'anjaliyeldi@asmedu.org',
+        'mobile': '8379988111',
+    },
+    {
+        'key': 'sakshi_kulkarni',
+        'full_name': 'Prof. Sakshi Kulkarni',
+        'email': 'sakshilalekulkarni@asmedu.org',
+        'mobile': '9075400918',
+    },
+]
+
+STAFF_DIRECTORY_MAP = {item['key']: item for item in STAFF_DIRECTORY}
+
+STAFF_DIRECTORY_CHOICES = (
+    [('', '- Select Staff Name -')]
+    + [(item['key'], item['full_name']) for item in STAFF_DIRECTORY]
+    + [('other', 'Other Staff (Enter Manually)')]
+)
+
+
+class PublicStaffRegistrationForm(forms.Form):
+    """
+    Public Staff Registration Form for LeaveEase (ASM Institution).
+
+    Includes a default Staff Name dropdown (14 faculty members) that automatically
+    fetches Official College Email and Mobile Number, while also supporting manual entry.
+    """
+
+    # SECTION A – PERSONAL INFORMATION
+    staff_member = forms.ChoiceField(
+        label='Staff Name (Select from List)',
+        choices=STAFF_DIRECTORY_CHOICES,
+        required=False,
+    )
+    full_name = forms.CharField(
+        label='Full Name',
+        max_length=150,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': 'Auto-filled on selecting name, or enter full name',
+            'pattern': r"[A-Za-z][A-Za-z\s.'-]{1,149}",
+            'title': 'Full Name must contain characters only (numbers are not allowed).',
+        }),
+    )
+    official_email = forms.EmailField(
+        label='Official College Email',
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(attrs={
+            'placeholder': 'faculty@asmedu.org',
+        }),
+    )
+    employee_id = forms.CharField(
+        label='Employee ID',
+        max_length=30,
+        required=True,
+        widget=forms.TextInput(attrs={
+            'placeholder': 'e.g. ASM-FAC-101',
+        }),
+    )
+
+    # SECTION B – PROFESSIONAL INFORMATION
+    requested_role = forms.ChoiceField(
+        label='Designation / Requested Role',
+        choices=[
+            ('', '- Select Requested Role -'),
+            (User.Role.MENTOR, 'Mentor'),
+            (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            (User.Role.HOD, 'HOD'),
+        ],
+        required=True,
+    )
+    department = forms.ModelChoiceField(
+        queryset=Department.objects.all(),
+        label='Department',
+        required=True,
+        empty_label='- Select Department -',
+    )
+    mobile_number = forms.CharField(
+        label='Mobile Number',
+        max_length=15,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': 'Auto-filled on selecting name, or 10-digit mobile',
+            'maxlength': '10',
+            'inputmode': 'numeric',
+            'pattern': r'[6-9]\d{9}',
+            'title': 'Enter a valid 10-digit mobile number (numbers only).',
+        }),
+    )
+
+    # SECTION C – INSTITUTION
+    institution = forms.CharField(
+        label='Institution',
+        initial='ASM Institution',
+        required=False,
+        disabled=True,
+        widget=forms.TextInput(attrs={
+            'readonly': 'readonly',
+            'value': 'ASM Institution',
+        }),
+    )
+    terms_accepted = forms.BooleanField(
+        label='I declare that the information provided is accurate and I am an authorized faculty/staff member of ASM Institution. My role requires administrator approval.',
+        required=True,
+        error_messages={
+            'required': 'You must accept the terms and conditions to submit your staff registration.'
+        },
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['department'].queryset = Department.objects.all().order_by('name')
+        self.fields['department'].label_from_instance = lambda d: f"{d.name} ({d.code})"
+
+    def _validate_unique_email(self, email: str) -> str:
+        email = (email or '').strip().lower()
+        if not email:
+            raise forms.ValidationError('Official College Email is required.')
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('An account with this official email is already registered.')
+        existing_req = StaffRegistrationRequest.objects.filter(
+            official_email__iexact=email
+        ).exclude(status=StaffRegistrationRequest.Status.REJECTED).first()
+        if existing_req:
+            if existing_req.status == StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL:
+                raise forms.ValidationError('A registration request with this email is already awaiting administrator approval.')
+            if existing_req.status == StaffRegistrationRequest.Status.APPROVED:
+                raise forms.ValidationError('This email address has already been approved.')
+        return email
+
+    def clean_employee_id(self):
+        emp_id = self.cleaned_data['employee_id'].strip().upper()
+        if not emp_id:
+            raise forms.ValidationError('Employee ID is required.')
+        if StaffProfile.objects.filter(staff_id__iexact=emp_id).exists():
+            raise forms.ValidationError('A staff member with this Employee ID is already registered.')
+        staff_key = (self.data.get('staff_member') or '').strip()
+        resolved_email = (self.data.get('official_email') or '').strip().lower()
+        if not resolved_email and staff_key in STAFF_DIRECTORY_MAP:
+            resolved_email = STAFF_DIRECTORY_MAP[staff_key]['email'].lower()
+        existing_req = StaffRegistrationRequest.objects.filter(
+            employee_id__iexact=emp_id
+        ).exclude(status=StaffRegistrationRequest.Status.REJECTED).first()
+        if existing_req and existing_req.official_email.lower() != resolved_email:
+            raise forms.ValidationError('A registration request with this Employee ID is already in progress.')
+        return emp_id
+
+    def clean_mobile_number(self):
+        raw = (self.cleaned_data.get('mobile_number') or '').strip()
+        if not raw:
+            return ''
+        return validate_indian_mobile(raw)
+
+    def clean(self):
+        cleaned = super().clean()
+        staff_key = (cleaned.get('staff_member') or '').strip()
+        directory_entry = STAFF_DIRECTORY_MAP.get(staff_key)
+
+        full_name = (cleaned.get('full_name') or '').strip()
+        official_email = (cleaned.get('official_email') or '').strip().lower()
+        mobile_number = (cleaned.get('mobile_number') or '').strip()
+
+        if directory_entry:
+            if not full_name:
+                full_name = directory_entry['full_name']
+            if not official_email:
+                official_email = directory_entry['email'].lower()
+            if not mobile_number:
+                mobile_number = directory_entry['mobile']
+
+        if not full_name:
+            self.add_error('full_name', 'Full Name is required. Select a staff name or enter it manually.')
+        else:
+            try:
+                cleaned['full_name'] = validate_person_name(full_name)
+            except forms.ValidationError as exc:
+                self.add_error('full_name', exc)
+
+        if not official_email:
+            self.add_error('official_email', 'Official College Email is required.')
+        else:
+            try:
+                cleaned['official_email'] = self._validate_unique_email(official_email)
+            except forms.ValidationError as exc:
+                self.add_error('official_email', exc)
+
+        if mobile_number:
+            try:
+                cleaned['mobile_number'] = validate_indian_mobile(mobile_number)
+            except forms.ValidationError as exc:
+                self.add_error('mobile_number', exc)
+        else:
+            cleaned['mobile_number'] = ''
+
+        return cleaned
+
+    def save(self):
+        cd = self.cleaned_data
+        email = cd['official_email']
+        emp_id = cd['employee_id']
+
+        with transaction.atomic():
+            # Reuse an unverified request for the same email if user re-submits before verifying
+            existing_unverified = StaffRegistrationRequest.objects.filter(
+                official_email__iexact=email,
+                status=StaffRegistrationRequest.Status.PENDING_EMAIL_VERIFICATION,
+            ).first()
+            if existing_unverified:
+                existing_unverified.full_name = cd['full_name']
+                existing_unverified.employee_id = emp_id
+                existing_unverified.requested_role = cd['requested_role']
+                existing_unverified.department = cd['department']
+                existing_unverified.mobile_number = cd['mobile_number']
+                existing_unverified.email_verified = False
+                existing_unverified.save()
+                return existing_unverified
+
+            return StaffRegistrationRequest.objects.create(
+                full_name=cd['full_name'],
+                official_email=email,
+                employee_id=emp_id,
+                requested_role=cd['requested_role'],
+                department=cd['department'],
+                mobile_number=cd['mobile_number'],
+                status=StaffRegistrationRequest.Status.PENDING_EMAIL_VERIFICATION,
+                email_verified=False,
+            )
+
+
+class StaffApprovalActionForm(forms.Form):
+    """
+    Form used by Admin / HOD to approve or reject a pending StaffRegistrationRequest.
+    Allows assigning the final authorized role and recording administrator remarks.
+    """
+
+    action = forms.ChoiceField(
+        choices=[
+            ('APPROVE', 'Approve Registration'),
+            ('REJECT', 'Reject Registration'),
+        ],
+        required=True,
+    )
+    assigned_role = forms.ChoiceField(
+        label='Authorized Staff Role',
+        choices=[
+            (User.Role.MENTOR, 'Mentor'),
+            (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            (User.Role.HOD, 'HOD'),
+        ],
+        required=False,
+    )
+    admin_remarks = forms.CharField(
+        label='Administrator Remarks',
+        required=False,
+        widget=forms.Textarea(attrs={
+            'rows': 3,
+            'placeholder': 'Enter verification remarks (required when rejecting)...',
+        }),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        action = cleaned.get('action')
+        remarks = (cleaned.get('admin_remarks') or '').strip()
+        if action == 'APPROVE' and not cleaned.get('assigned_role'):
+            self.add_error('assigned_role', 'Please select the authorized staff role to assign.')
+        if action == 'REJECT' and not remarks:
+            self.add_error('admin_remarks', 'Administrator remarks are required when rejecting a staff registration.')
+        cleaned['admin_remarks'] = remarks
+        return cleaned
 
 class AdminStaffCreationForm(forms.Form):
     """
@@ -683,6 +1096,9 @@ class AdminStaffCreationForm(forms.Form):
         self.fields['department'].queryset = Department.objects.all().order_by('name')
         self.fields['department'].label_from_instance = lambda d: f"{d.name} ({d.code})"
 
+    def clean_full_name(self):
+        return validate_person_name(self.cleaned_data['full_name'])
+
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
@@ -696,33 +1112,16 @@ class AdminStaffCreationForm(forms.Form):
         return sid
 
     def clean_mobile_number(self):
-        import re
         raw = (self.cleaned_data.get('mobile_number') or '').strip()
         if not raw:
             return ''
-        num = re.sub(r'[\s\-+]', '', raw)
-        if num.startswith('91') and len(num) == 12:
-            num = num[2:]
-        if not re.match(r'^[6-9]\d{9}$', num):
-            raise forms.ValidationError('Enter a valid 10-digit Indian mobile number.')
-        return num
+        return validate_indian_mobile(raw)
 
     def save(self):
-        from django.db import transaction
-
         cd = self.cleaned_data
-        full_name = cd['full_name'].strip()
-        parts = full_name.split(' ', 1)
-        first_name = parts[0]
-        last_name = parts[1] if len(parts) > 1 else ''
-
+        first_name, last_name = split_full_name(cd['full_name'])
         email = cd['email']
-        username = email
-        base_username = username
-        counter = 1
-        while User.objects.filter(username=username).exists():
-            username = f"{base_username}_{counter}"
-            counter += 1
+        username = generate_unique_username(email)
 
         role = cd['role']
         is_staff_user = True if role == User.Role.HOD else False
@@ -747,7 +1146,7 @@ class AdminStaffCreationForm(forms.Form):
                 ('Assistant Professor & Class Teacher' if role == User.Role.CLASS_TEACHER else 'Assistant Professor & Mentor')
             )
 
-            profile = StaffProfile.objects.create(
+            StaffProfile.objects.create(
                 user=user,
                 department=cd['department'],
                 staff_id=cd['staff_id'],
@@ -764,12 +1163,14 @@ class StaffAssignmentForm(forms.Form):
     Allows assigning:
     - Mentor to selected students or batches.
     - Class Teacher to course, division, and academic year.
+    - HOD to an academic department.
     """
     assignment_type = forms.ChoiceField(
         label='Assignment Responsibility Type',
         choices=[
             ('MENTOR', 'Assign Mentor to Students / Batch'),
             ('CLASS_TEACHER', 'Assign Class Teacher to Division / Course'),
+            ('HOD', 'Assign HOD to Department'),
         ],
         required=True,
     )
@@ -785,6 +1186,12 @@ class StaffAssignmentForm(forms.Form):
         required=False,
         empty_label='- Select Class Teacher -',
     )
+    hod = forms.ModelChoiceField(
+        queryset=User.objects.filter(role=User.Role.HOD, is_active=True),
+        label='Select HOD',
+        required=False,
+        empty_label='- Select HOD -',
+    )
     department = forms.ModelChoiceField(
         queryset=Department.objects.all(),
         label='Department / Course',
@@ -793,34 +1200,17 @@ class StaffAssignmentForm(forms.Form):
     )
     academic_year = forms.ChoiceField(
         label='Academic Year',
-        choices=[
-            ('', 'All Academic Years'),
-            ('1st Year', '1st Year'),
-            ('2nd Year', '2nd Year'),
-            ('3rd Year', '3rd Year'),
-            ('4th Year', '4th Year'),
-        ],
+        choices=[('', 'All Academic Years')] + CONFIGURED_ACADEMIC_YEARS,
         required=False,
     )
     section = forms.ChoiceField(
         label='Class / Division',
-        choices=[
-            ('', 'All Divisions'),
-            ('A', 'Division A'),
-            ('B', 'Division B'),
-            ('C', 'Division C'),
-        ],
+        choices=[('', 'All Divisions')] + CONFIGURED_CLASS_DIVISIONS,
         required=False,
     )
     batch = forms.ChoiceField(
         label='Batch',
-        choices=[
-            ('', 'All Batches'),
-            ('2026-2028', '2026-2028'),
-            ('2025-2027', '2025-2027'),
-            ('2024-2026', '2024-2026'),
-            ('2023-2027', '2023-2027'),
-        ],
+        choices=[('', 'All Batches')] + CONFIGURED_BATCHES,
         required=False,
     )
     students = forms.ModelMultipleChoiceField(
@@ -834,6 +1224,7 @@ class StaffAssignmentForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields['mentor'].label_from_instance = lambda u: u.get_full_name() or u.username
         self.fields['class_teacher'].label_from_instance = lambda u: u.get_full_name() or u.username
+        self.fields['hod'].label_from_instance = lambda u: u.get_full_name() or u.username
         self.fields['department'].label_from_instance = lambda d: f"{d.name} ({d.code})"
         self.fields['students'].queryset = StudentProfile.objects.select_related('user').order_by('roll_number')
         self.fields['students'].label_from_instance = lambda s: f"{s.roll_number} - {s.user.get_full_name() or s.user.username} ({s.section})"
@@ -843,11 +1234,13 @@ class StaffAssignmentForm(forms.Form):
         atype = cleaned.get('assignment_type')
         if atype == 'MENTOR' and not cleaned.get('mentor'):
             self.add_error('mentor', 'Please select a Mentor to assign.')
-        if atype == 'CLASS_TEACHER':
+        elif atype == 'CLASS_TEACHER':
             if not cleaned.get('class_teacher'):
                 self.add_error('class_teacher', 'Please select a Class Teacher to assign.')
             if not cleaned.get('section'):
                 self.add_error('section', 'Please select a Class / Division for Class Teacher assignment.')
+        elif atype == 'HOD' and not cleaned.get('hod'):
+            self.add_error('hod', 'Please select an HOD to assign to the department.')
         return cleaned
 
     def execute_assignment(self):
@@ -857,6 +1250,16 @@ class StaffAssignmentForm(forms.Form):
         section = self.cleaned_data.get('section')
         year = self.cleaned_data.get('academic_year')
         selected_students = self.cleaned_data.get('students')
+
+        if atype == 'HOD':
+            hod_user = self.cleaned_data['hod']
+            profile, _ = StaffProfile.objects.get_or_create(
+                user=hod_user,
+                defaults={'department': dept, 'designation': 'Professor & HOD'},
+            )
+            profile.department = dept
+            profile.save(update_fields=['department', 'updated_at'])
+            return 1, atype
 
         qs = StudentProfile.objects.filter(department=dept)
         if batch:
@@ -1303,4 +1706,85 @@ class StudentProfileForm(forms.ModelForm):
     class Meta:
         model = StudentProfile
         fields = ['whatsapp_number']
+
+
+class StaffMyProfileForm(forms.Form):
+    """
+    Allows authenticated Staff (Mentor, Class Teacher, HOD) to update their
+    own contact, designation, and profile photograph safely.
+    """
+
+    full_name = forms.CharField(
+        label='Full Name',
+        max_length=150,
+        widget=forms.TextInput(attrs={'placeholder': 'Full Name'}),
+    )
+    designation = forms.CharField(
+        label='Designation',
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'e.g. Assistant Professor'}),
+    )
+    mobile_number = forms.CharField(
+        label='Mobile Number',
+        max_length=15,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': '10-digit mobile number',
+            'maxlength': '10',
+            'inputmode': 'numeric',
+        }),
+    )
+    profile_photo = forms.FileField(
+        label='Profile Photograph',
+        required=False,
+        widget=forms.FileInput(attrs={'accept': '.jpg,.jpeg,.png,.webp'}),
+    )
+
+    def __init__(self, *args, user=None, staff_profile=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        self.staff_profile = staff_profile
+        self._existing_photo = getattr(staff_profile, 'profile_photo', None) if staff_profile else None
+        if user and not self.is_bound:
+            self.fields['full_name'].initial = (user.get_full_name() or user.username).strip()
+            if staff_profile:
+                self.fields['designation'].initial = staff_profile.designation
+                self.fields['mobile_number'].initial = staff_profile.mobile_number
+
+    def clean_full_name(self):
+        return validate_person_name(self.cleaned_data.get('full_name'))
+
+    def clean_mobile_number(self):
+        val = (self.cleaned_data.get('mobile_number') or '').strip()
+        if not val:
+            return getattr(self.staff_profile, 'mobile_number', '') if self.staff_profile else ''
+        return validate_indian_mobile(val)
+
+    def clean_profile_photo(self):
+        from students.services import validate_and_sanitize_profile_photo
+        photo = self.cleaned_data.get('profile_photo')
+        if not photo or photo == self._existing_photo:
+            return self._existing_photo
+        return validate_and_sanitize_profile_photo(photo, prefix='staff')
+
+    @transaction.atomic
+    def save(self):
+        first_name, last_name = split_full_name(self.cleaned_data['full_name'])
+        self.user.first_name = first_name
+        self.user.last_name = last_name
+        self.user.save(update_fields=['first_name', 'last_name'])
+
+        if self.staff_profile:
+            new_designation = (self.cleaned_data.get('designation') or '').strip()
+            if new_designation:
+                self.staff_profile.designation = new_designation
+            new_mobile = self.cleaned_data.get('mobile_number')
+            if new_mobile:
+                self.staff_profile.mobile_number = new_mobile
+            new_photo = self.cleaned_data.get('profile_photo')
+            if new_photo:
+                self.staff_profile.profile_photo = new_photo
+            self.staff_profile.save()
+        return self.user
 

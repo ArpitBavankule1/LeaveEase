@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "LeaveEase/wsgi.py",
+      "use": "@vercel/python",
+      "config": {
+        "includeFiles": "{templates/**,accounts/templates/**,students/templates/**,staff/templates/**,attendance/templates/**,leave_management/templates/**,calendar_management/templates/**,reports/templates/**,static/**,staticfiles/**}"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "LeaveEase/wsgi.py"
+    }
+  ]
+}

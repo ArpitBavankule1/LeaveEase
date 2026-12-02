@@ -340,20 +340,18 @@ class AuthenticationAndRoleTests(TestCase):
 
     @patch('accounts.services.brevo_email.urllib.request.urlopen')
     def test_public_registration_creates_student_only(self, mock_urlopen):
-        """Public registration creates a STUDENT user with hashed password and profile."""
+        """Public registration creates a pending-verification STUDENT user with unusable password and profile."""
         mock_urlopen.return_value.__enter__.return_value.getcode.return_value = 201
         post_data = {
-            'username': 'new_student',
-            'first_name': 'New',
-            'last_name': 'Student',
+            'full_name': 'New Student',
             'email': 'newstudent@leaveease.edu',
-            'password': 'NewPassword@123',
-            'confirm_password': 'NewPassword@123',
             'department': self.dept.id,
+            'academic_year': '1st Year',
             'batch': '2026-2028',
             'section': 'A',
             'roll_number': '263199',
-            'whatsapp_number': '+919988776655',
+            'whatsapp_number': '9988776655',
+            'terms_accepted': 'on',
             'mentor': self.mentor_user.id,
             'class_teacher': self.teacher_user.id,
             'role': 'HOD',  # Attempted privilege escalation
@@ -361,11 +359,15 @@ class AuthenticationAndRoleTests(TestCase):
         response = self.client.post('/accounts/register/', post_data, follow=True)
         self.assertEqual(response.status_code, 200)
 
-        created_user = User.objects.get(username='new_student')
-        # Role must be strictly STUDENT despite attempted tampering
+        created_user = User.objects.get(email='newstudent@leaveease.edu')
+        # Role must be strictly STUDENT despite attempted tampering; pending OTP verification
         self.assertEqual(created_user.role, User.Role.STUDENT)
+        self.assertFalse(created_user.is_active)
+        self.assertFalse(created_user.is_password_set)
         self.assertFalse(created_user.is_staff)
         self.assertFalse(created_user.is_superuser)
+        self.assertIsNone(created_user.student_profile.mentor)
+        self.assertIsNone(created_user.student_profile.class_teacher)
         # StudentProfile and AttendanceRecord created
         self.assertTrue(hasattr(created_user, 'student_profile'))
         self.assertTrue(hasattr(created_user.student_profile, 'attendance_record'))
@@ -446,22 +448,25 @@ class AuthenticationAndRoleTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 403)
 
-    def test_public_staff_registration_is_blocked_for_unauthenticated_users(self):
-        """Staff registration is strictly blocked from public self-registration."""
-        # Unauthenticated POST is blocked
+    @patch('accounts.services.brevo_email.urllib.request.urlopen')
+    def test_public_staff_registration_requires_admin_approval(self, mock_urlopen):
+        """Public staff registration creates a pending request and never activates a staff account directly."""
+        mock_urlopen.return_value.__enter__.return_value.getcode.return_value = 201
         response_post = self.client.post('/accounts/register/staff/', {
-            'full_name': 'Prof. Unauthorized',
-            'email': 'unauth@asmedu.org',
-            'staff_id': 'UNAUTH-01',
-            'role': 'MENTOR',
+            'full_name': 'Prof. Applicant',
+            'official_email': 'applicant@asmedu.org',
+            'employee_id': 'APP-01',
+            'requested_role': 'MENTOR',
+            'department': self.dept.id,
+            'terms_accepted': 'on',
         })
         self.assertEqual(response_post.status_code, 302)
-        self.assertIn('/accounts/login/', response_post['Location'])
+        self.assertIn('/accounts/register/staff/verify-otp/', response_post['Location'])
+        self.assertFalse(User.objects.filter(email='applicant@asmedu.org').exists())
 
-        # Unauthenticated GET displays administrative restriction notice
         response_get = self.client.get('/accounts/register/staff/')
         self.assertEqual(response_get.status_code, 200)
-        self.assertContains(response_get, 'Staff and Faculty accounts cannot be registered publicly')
+        self.assertContains(response_get, 'Create Your Staff Account')
 
     def test_login_page_has_student_registration_link(self):
         """Login page offers links for Student registration."""

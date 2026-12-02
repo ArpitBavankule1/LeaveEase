@@ -3,6 +3,10 @@
 
 {% block title %}Login – LeaveEase | ASM Group of Institutes{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/portal_auth.css' %}">
+{% endblock %}
+
 {% block body %}
 <div class="auth-page">
     <div class="auth-card">
@@ -88,16 +92,16 @@
 
         <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px;">
             <p style="font-size: 0.88rem; color: var(--color-gray-700); margin-bottom: 10px; font-weight: 500; text-align: center;">
-                Enrolled student at ASM Institution without an account?
+                New to LeaveEase at ASM Institution?
             </p>
-            <div style="text-align: center;">
-                <a href="{% url 'accounts:register_student' %}" class="btn btn--outline" style="display: block; text-align: center; padding: 10px 14px; font-size: 0.88rem; font-weight: 600; text-decoration: none;">
-                    &#127891; Enrolled Student Registration
+            <div style="display: flex; flex-direction: column; gap: 8px; text-align: center;">
+                <a href="{% url 'accounts:register_student' %}" class="portal-btn-navy" style="padding: 10px 14px; font-size: 0.88rem;">
+                    &#127891; Student Registration
+                </a>
+                <a href="{% url 'accounts:register_staff' %}" class="portal-btn-green" style="padding: 10px 14px; font-size: 0.88rem;">
+                    &#128100; Staff Registration (Requires Admin Approval)
                 </a>
             </div>
-            <p style="font-size: 0.78rem; color: var(--color-gray-500); margin: 10px 0 0 0; text-align: center;">
-                Faculty / Staff accounts are created directly by the Department HOD.
-            </p>
             <div style="margin-top: 14px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
                 <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
                     <span>&#8592;</span> <span>&#127968;</span> Return to Home Page

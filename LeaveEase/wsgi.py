@@ -25,6 +25,9 @@ if os.environ.get('VERCEL') == '1' and (os.environ.get('DB_HOST', 'localhost') i
         if not tmp_db.exists() or tmp_db.stat().st_size == 0:
             from django.core.management import call_command
             call_command('migrate', interactive=False)
+            from accounts.models import Department
+            if not Department.objects.exists():
+                Department.objects.create(name='Master of Computer Applications', code='MCA')
     except Exception as _init_err:
         import sys
         sys.stderr.write(f"Vercel auto-migration note: {_init_err}\n")

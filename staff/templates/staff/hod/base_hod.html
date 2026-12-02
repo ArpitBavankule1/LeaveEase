@@ -7,6 +7,7 @@
 <li><a href="{% url 'staff:hod_rejected' %}" class="{% if active_section == 'rejected' %}active{% endif %}">Rejected Applications</a></li>
 <li><a href="{% url 'staff:hod_students' %}" class="{% if active_section == 'students' %}active{% endif %}">Student Management</a></li>
 <li><a href="{% url 'staff:hod_staff' %}" class="{% if active_section == 'staff' %}active{% endif %}">Staff Management</a></li>
+<li><a href="{% url 'staff:hod_staff_requests' %}" class="{% if active_section == 'staff_requests' %}active{% endif %}">Staff Approvals</a></li>
 <li><a href="{% url 'staff:hod_calendar' %}" class="{% if active_section == 'calendar' %}active{% endif %}">Academic Calendar</a></li>
 <li><a href="{% url 'staff:hod_attendance' %}" class="{% if active_section == 'attendance' %}active{% endif %}">Attendance Management</a></li>
 <li><a href="{% url 'attendance:manage_teaching_days' %}" class="{% if active_section == 'teaching_days' %}active{% endif %}">Manage Teaching Days</a></li>

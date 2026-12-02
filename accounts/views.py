@@ -19,6 +19,7 @@ Views
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -26,16 +27,17 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from .decorators import role_required
 from .forms import (
     LoginForm,
-    RegistrationRequestForm,
+    PublicStaffRegistrationForm,
+    STAFF_DIRECTORY_MAP,
     UpdatePasswordForm,
     ForgotPasswordForm,
     ResetPasswordForm,
+    StaffMyProfileForm,
     StudentProfileForm,
     StudentRegistrationForm,
-    StaffRegistrationForm,
-    OFFICIAL_FACULTY_ROSTER,
+    VerifyOTPForm,
 )
-from .models import EmailOTP, User
+from .models import EmailOTP, StaffProfile, StaffRegistrationRequest, StudentProfile, User, is_unapproved_staff_user
 from .services.otp_service import create_and_send_otp
 from .services.roster_service import normalize_email
 
@@ -105,29 +107,69 @@ def logout_view(request):
 
 
 # ---------------------------------------------------------------------------
-# Check Email & Instructions Page
+# Check Email & Student OTP Verification Page
 # ---------------------------------------------------------------------------
 
 def check_email_view(request):
     """
-    Check Email instructions page following Student or Staff registration.
-    Displays institutional instructions on checking email, locating the 6-digit OTP,
-    and using it as temporary password for first login.
+    Check Email instructions and OTP verification page following Student registration.
+    Displays instructions for checking email, allows direct 6-digit OTP verification
+    to activate the pending student account and proceed to Set Your Own Password,
+    or navigating to first-time login with email + 6-digit OTP.
     """
-    email = request.GET.get('email', '').strip()
+    if request.user.is_authenticated:
+        if request.session.get('requires_password_update') or not getattr(request.user, 'is_password_set', True):
+            return redirect('accounts:set_password')
+        return redirect('accounts:dashboard')
+
+    email = (request.GET.get('email') or request.POST.get('email') or request.session.get('student_reg_email', '')).strip().lower()
+    form = VerifyOTPForm(request.POST or None, email=email, purpose=EmailOTP.Purpose.REGISTRATION)
+
+    if request.method == 'POST':
+        if not email:
+            messages.error(request, "No registration email found. Please register again.")
+            return redirect('accounts:register_student')
+
+        if form.is_valid():
+            student_user = User.objects.filter(
+                email__iexact=email,
+                role=User.Role.STUDENT,
+            ).select_related('student_profile').first()
+
+            if not student_user or not hasattr(student_user, 'student_profile'):
+                messages.error(request, "Student registration record not found or ineligible for activation.")
+                return redirect('accounts:register_student')
+
+            with transaction.atomic():
+                if not student_user.is_active:
+                    student_user.is_active = True
+                    student_user.save(update_fields=['is_active'])
+
+            request.session.pop('student_reg_email', None)
+            login(request, student_user)
+            request.session['requires_password_update'] = True
+            messages.success(
+                request,
+                "Email verified successfully! Your student account is now active. Please set your permanent password."
+            )
+            return redirect('accounts:set_password')
+
     return render(request, 'accounts/check_email.html', {
         'email': email,
+        'form': form,
     })
 
 
 # ---------------------------------------------------------------------------
-# Registration Workflow with Brevo Email OTP
+# Registration Entrypoints (Student & Staff Public Registration)
 # ---------------------------------------------------------------------------
 
 def register_view(request):
     """
     Registration Entrypoint:
-    Routes to student registration by default or processes email verification.
+    Displays public registration options for Student and Staff accounts,
+    or delegates direct student POST submissions.
+    Security: Never auto-provisions privileged staff roles.
     """
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
@@ -135,83 +177,54 @@ def register_view(request):
     if request.method == 'POST' and 'roll_number' in request.POST:
         return register_student(request)
 
-    requested_role = request.GET.get('role', 'student').lower()
-    form = RegistrationRequestForm(request.POST or None)
-
-    if request.method == 'POST' and form.is_valid():
-        email = form.cleaned_data['email']
-        ip_addr = get_client_ip(request)
-
-        # Dispatch 6-digit verification code via Brevo API
-        success, message, _ = create_and_send_otp(
-            email=email,
-            purpose=EmailOTP.Purpose.REGISTRATION,
-            ip_address=ip_addr,
-        )
-
-        if success:
-            request.session['reg_email'] = email
-            request.session['reg_role'] = form.cleaned_data.get('resolved_role', User.Role.STUDENT)
-            messages.success(
-                request,
-                f"A 6-digit verification code has been dispatched to {email}. "
-                "Please enter the code below to verify your email.",
-            )
-            return redirect('accounts:verify_otp')
-        else:
-            messages.error(request, message)
-            form.add_error('email', message)
-
-    return render(request, 'accounts/register.html', {
-        'form': form,
-        'requested_role': requested_role,
-    })
+    return render(request, 'accounts/register.html')
 
 
 def verify_otp_view(request):
     """
-    Step 2: Verify the 6-digit OTP sent to the user's email via Brevo.
-    Enforces 5-minute expiry, max 5 attempts, and single-use consumption.
+    Legacy registration OTP route: redirects safely to Check Your Email or Staff OTP verification.
     """
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
 
-    email = request.session.get('reg_email')
-    if not email:
-        messages.warning(request, "Please enter your college email to begin registration.")
-        return redirect('accounts:register')
+    if request.session.get('staff_reg_email'):
+        return redirect('accounts:verify_staff_otp')
 
-    from .forms import VerifyOTPForm
-    form = VerifyOTPForm(request.POST or None, email=email)
-    if request.method == 'POST' and form.is_valid():
-        request.session['reg_otp_verified'] = True
-        messages.success(request, "Email verified successfully! Please complete your account details.")
-        return redirect('accounts:complete_registration')
-
-    return render(request, 'accounts/verify_otp.html', {
-        'form': form,
-        'email': email,
-    })
+    email = (request.GET.get('email') or request.session.get('student_reg_email') or request.session.get('reg_email') or '').strip().lower()
+    if email:
+        return redirect(f"{reverse('accounts:check_email')}?email={email}")
+    return redirect('accounts:register')
 
 
 def resend_otp_view(request):
     """
-    Allows resending an OTP code with 60-second cooldown enforcement during registration.
+    Allows resending an OTP code with 60-second cooldown enforcement
+    for pending student registration or pending staff email verification.
     """
+    purpose_param = (request.POST.get('purpose') or '').strip()
+    is_staff_flow = (
+        purpose_param == EmailOTP.Purpose.STAFF_EMAIL_VERIFICATION
+        or bool(request.session.get('staff_reg_email') and not request.POST.get('email'))
+    )
+
     email = (
         request.POST.get('email')
-        or request.session.get('reg_email')
+        or (request.session.get('staff_reg_email') if is_staff_flow else request.session.get('student_reg_email'))
         or request.GET.get('email', '')
     ).strip().lower()
 
     if not email:
-        messages.error(request, "No registration in progress. Please enter your college email.")
+        messages.error(request, "No registration in progress. Please submit your registration details first.")
         return redirect('accounts:register')
 
     ip_addr = get_client_ip(request)
+    purpose = EmailOTP.Purpose.STAFF_EMAIL_VERIFICATION if is_staff_flow else EmailOTP.Purpose.REGISTRATION
+    user = User.objects.filter(email__iexact=email).first() if not is_staff_flow else None
+
     success, message, _ = create_and_send_otp(
         email=email,
-        purpose=EmailOTP.Purpose.REGISTRATION,
+        purpose=purpose,
+        user=user,
         ip_address=ip_addr,
     )
 
@@ -220,115 +233,27 @@ def resend_otp_view(request):
     else:
         messages.error(request, message)
 
-    return redirect('accounts:verify_otp')
+    if is_staff_flow:
+        return redirect(f"{reverse('accounts:verify_staff_otp')}?email={email}")
+    return redirect(f"{reverse('accounts:check_email')}?email={email}")
 
 
 def complete_registration_view(request):
     """
-    Step 3: Account details & password setup after successful email OTP verification.
+    Legacy endpoint locked down: public users cannot bypass Student or Staff
+    registration/approval flows via this route.
     """
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
-
-    email = request.session.get('reg_email')
-    is_verified = request.session.get('reg_otp_verified')
-    role = request.session.get('reg_role', User.Role.STUDENT)
-
-    if not email or not is_verified:
-        messages.warning(request, "Please verify your email address first.")
-        return redirect('accounts:register')
-
-    if role == User.Role.STUDENT:
-        initial_data = {'email': email}
-        if request.method == 'POST':
-            post_data = request.POST.copy()
-            post_data['email'] = email
-            form = StudentRegistrationForm(post_data)
-        else:
-            form = StudentRegistrationForm(initial=initial_data)
-
-        if request.method == 'POST' and form.is_valid():
-            user = form.save()
-            user.is_password_set = True
-            user.save()
-
-            request.session.pop('reg_email', None)
-            request.session.pop('reg_role', None)
-            request.session.pop('reg_otp_verified', None)
-
-            login(request, user)
-            messages.success(
-                request,
-                f"Registration successful! Welcome to LeaveEase, {user.get_full_name() or user.username}."
-            )
-            return redirect('accounts:student_dashboard')
-
-        return render(request, 'accounts/complete_registration.html', {
-            'form': form,
-            'email': email,
-            'role_label': 'Student',
-        })
-    else:
-        initial_data = {'email': email}
-        if request.method == 'POST':
-            post_data = request.POST.copy()
-            post_data['email'] = email
-            form = StaffRegistrationForm(post_data)
-        else:
-            form = StaffRegistrationForm(initial=initial_data)
-
-        if request.method == 'POST' and form.is_valid():
-            user = form.save()
-            user.is_password_set = True
-            user.save()
-
-            request.session.pop('reg_email', None)
-            request.session.pop('reg_role', None)
-            request.session.pop('reg_otp_verified', None)
-
-            login(request, user)
-            messages.success(
-                request,
-                f"Registration successful! Welcome to LeaveEase, {user.get_full_name() or user.username}."
-            )
-            return redirect('accounts:dashboard')
-
-        roster_data = {
-            item['key']: {
-                'email': item.get('email', ''),
-                'contact': item.get('contact', ''),
-                'username': item.get('default_username', ''),
-                'first_name': item.get('first_name', ''),
-                'last_name': item.get('last_name', ''),
-                'designation': item.get('designation', ''),
-                'role': item.get('role', ''),
-            }
-            for item in OFFICIAL_FACULTY_ROSTER
-        }
-
-        return render(request, 'accounts/complete_registration.html', {
-            'form': form,
-            'email': email,
-            'role_label': 'Staff / Faculty',
-            'roster_data': roster_data,
-        })
+    messages.info(request, "Please use the Student or Staff registration portal.")
+    return redirect('accounts:register')
 
 
 def register_student(request):
     """
-    Final Student Registration Page (ASM Institution).
-    Sections:
-    - Section A: Personal Information (Full Name, Institutional Email)
-    - Section B: Academic Information (PRN, Course, Academic Year, Class/Division, Batch)
-    - Section C: Contact Information (WhatsApp 10-digit mobile number)
-    - Section D: Institution Details (Institution: ASM Institution [fixed], Terms & Conditions [checkbox])
-
-    Workflow:
-    1. Validates all inputs.
-    2. Atomically creates User (is_password_set=False, unusable password) and StudentProfile (mentor=None, class_teacher=None).
-    3. Generates 6-digit OTP via secrets.
-    4. Dispatches OTP via Brevo API.
-    5. Redirects to /accounts/check-email/?email={email}.
+    Public Student Registration Page (ASM Institution).
+    Creates a pending-verification registration (is_active=False, is_password_set=False),
+    sends a 6-digit Brevo OTP, and redirects to Check Your Email.
     """
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
@@ -337,6 +262,7 @@ def register_student(request):
     if request.method == 'POST' and form.is_valid():
         user = form.save()
         ip_addr = get_client_ip(request)
+        request.session['student_reg_email'] = user.email
 
         # Dispatch 6-digit OTP via Brevo
         success, message, _ = create_and_send_otp(
@@ -349,12 +275,12 @@ def register_student(request):
         if success:
             messages.success(
                 request,
-                f"Registration details submitted successfully! A 6-digit verification code has been dispatched to {user.email}."
+                f"Registration submitted! A 6-digit verification code has been dispatched to {user.email}."
             )
         else:
             messages.warning(
                 request,
-                f"Account created, but email delivery encountered an issue: {message}. Please use the resend button if needed."
+                f"Registration saved in pending-verification state, but email delivery encountered an issue: {message}. Please use Resend Verification Code."
             )
 
         return redirect(f"{reverse('accounts:check_email')}?email={user.email}")
@@ -364,47 +290,170 @@ def register_student(request):
 
 def register_staff(request):
     """
-    Staff / Faculty registration endpoint.
-    Public self-registration is strictly blocked.
-    Only authenticated Administrators (HOD or Superuser) can provision staff accounts.
-    If unauthenticated, displays administrative provisioning notice with return navigation.
-    """
-    if not request.user.is_authenticated:
-        if request.method == 'POST':
-            messages.warning(
-                request,
-                "Staff accounts cannot be registered through public registration. "
-                "Faculty accounts are provisioned exclusively by the Department HOD or Administrator."
-            )
-            return redirect('accounts:login')
-        return render(request, 'accounts/register_staff.html')
+    Public Staff Registration Page (ASM Institution).
+    Allows prospective Mentor, Class Teacher, or HOD applicants to submit their details
+    without requiring an existing login.
 
-    if not (request.user.role == User.Role.HOD or request.user.is_superuser):
-        messages.error(request, "Access denied. Only the Department HOD or Administrator can create faculty accounts.")
+    Security:
+    - Never creates an active User or StaffProfile directly.
+    - Stores a StaffRegistrationRequest (PENDING_EMAIL_VERIFICATION), sends Brevo OTP,
+      and redirects to email OTP verification before entering PENDING_ADMIN_APPROVAL.
+    - If an authenticated HOD/Superuser posts AdminStaffCreationForm data, preserves admin provisioning.
+    """
+    if request.user.is_authenticated:
+        if (request.user.role == User.Role.HOD or request.user.is_superuser) and request.method == 'POST' and 'staff_id' in request.POST:
+            from .forms import AdminStaffCreationForm
+            admin_form = AdminStaffCreationForm(request.POST)
+            if admin_form.is_valid():
+                user = admin_form.save()
+                ip_addr = get_client_ip(request)
+                success, message, _ = create_and_send_otp(
+                    email=user.email,
+                    purpose=EmailOTP.Purpose.REGISTRATION,
+                    user=user,
+                    ip_address=ip_addr,
+                )
+                if success:
+                    messages.success(
+                        request,
+                        f"Staff account for {user.get_full_name() or user.username} created successfully! "
+                        f"An activation OTP has been dispatched to {user.email}."
+                    )
+                else:
+                    messages.warning(request, f"Staff account created, but email notification failed: {message}")
+                return redirect('staff:hod_staff')
+            return render(request, 'staff/hod/create_staff.html', {'form': admin_form})
         return redirect('accounts:dashboard')
 
-    from .forms import AdminStaffCreationForm
-    form = AdminStaffCreationForm(request.POST or None)
+    initial_data = None
+    selected_staff_key = request.GET.get('staff_member', '').strip()
+    if request.method == 'GET' and selected_staff_key in STAFF_DIRECTORY_MAP:
+        entry = STAFF_DIRECTORY_MAP[selected_staff_key]
+        initial_data = {
+            'staff_member': selected_staff_key,
+            'full_name': entry['full_name'],
+            'official_email': entry['email'],
+            'mobile_number': entry['mobile'],
+        }
+
+    form = PublicStaffRegistrationForm(request.POST or None, initial=initial_data)
     if request.method == 'POST' and form.is_valid():
-        user = form.save()
+        staff_req = form.save()
         ip_addr = get_client_ip(request)
+
+        request.session['staff_reg_request_id'] = staff_req.id
+        request.session['staff_reg_email'] = staff_req.official_email
+
         success, message, _ = create_and_send_otp(
-            email=user.email,
-            purpose=EmailOTP.Purpose.REGISTRATION,
-            user=user,
+            email=staff_req.official_email,
+            purpose=EmailOTP.Purpose.STAFF_EMAIL_VERIFICATION,
             ip_address=ip_addr,
         )
+
         if success:
             messages.success(
                 request,
-                f"Staff account for {user.get_full_name() or user.username} created successfully! "
-                f"An activation OTP has been dispatched to {user.email}."
+                f"Staff registration details received! A 6-digit verification OTP has been sent to {staff_req.official_email}."
             )
         else:
-            messages.warning(request, f"Staff account created, but email notification failed: {message}")
-        return redirect('staff:hod_staff')
+            messages.warning(
+                request,
+                f"Registration request saved, but OTP email delivery encountered an issue: {message}. Please try resending the code."
+            )
 
-    return render(request, 'staff/hod/create_staff.html', {'form': form})
+        return redirect(f"{reverse('accounts:verify_staff_otp')}?email={staff_req.official_email}")
+
+    return render(request, 'accounts/register_staff.html', {
+        'form': form,
+        'staff_directory': STAFF_DIRECTORY_MAP,
+    })
+
+
+def verify_staff_otp_view(request):
+    """
+    Verifies the 6-digit Brevo OTP for a public staff registration request.
+    On verification, updates status to PENDING_ADMIN_APPROVAL and displays the
+    administrator approval notice without granting login or dashboard access.
+    """
+    if request.user.is_authenticated:
+        return redirect('accounts:dashboard')
+
+    email = (
+        request.GET.get('email')
+        or request.POST.get('email')
+        or request.session.get('staff_reg_email', '')
+    ).strip().lower()
+
+    if not email:
+        messages.warning(request, "Please submit your staff registration details first.")
+        return redirect('accounts:register_staff')
+
+    staff_req = (
+        StaffRegistrationRequest.objects
+        .filter(official_email__iexact=email)
+        .order_by('-created_at')
+        .first()
+    )
+
+    if not staff_req:
+        messages.error(request, "Staff registration request not found. Please register again.")
+        return redirect('accounts:register_staff')
+
+    if staff_req.status == StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL:
+        return render(request, 'accounts/verify_staff_otp.html', {
+            'email': email,
+            'staff_req': staff_req,
+            'awaiting_approval': True,
+            'approval_message': (
+                "Your email has been verified successfully. Your staff registration is awaiting "
+                "administrator approval. You will receive an update after verification."
+            ),
+        })
+
+    if staff_req.status in (StaffRegistrationRequest.Status.APPROVED, StaffRegistrationRequest.Status.REJECTED):
+        return render(request, 'accounts/verify_staff_otp.html', {
+            'email': email,
+            'staff_req': staff_req,
+            'awaiting_approval': False,
+            'already_reviewed': True,
+        })
+
+    form = VerifyOTPForm(
+        request.POST or None,
+        email=email,
+        purpose=EmailOTP.Purpose.STAFF_EMAIL_VERIFICATION,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            locked_req = StaffRegistrationRequest.objects.select_for_update().get(pk=staff_req.pk)
+            locked_req.email_verified = True
+            if locked_req.status == StaffRegistrationRequest.Status.PENDING_EMAIL_VERIFICATION:
+                locked_req.status = StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL
+            locked_req.save(update_fields=['email_verified', 'status', 'updated_at'])
+            staff_req = locked_req
+
+        request.session.pop('staff_reg_request_id', None)
+        request.session.pop('staff_reg_email', None)
+
+        approval_message = (
+            "Your email has been verified successfully. Your staff registration is awaiting "
+            "administrator approval. You will receive an update after verification."
+        )
+        messages.success(request, approval_message)
+        return render(request, 'accounts/verify_staff_otp.html', {
+            'email': email,
+            'staff_req': staff_req,
+            'awaiting_approval': True,
+            'approval_message': approval_message,
+        })
+
+    return render(request, 'accounts/verify_staff_otp.html', {
+        'form': form,
+        'email': email,
+        'staff_req': staff_req,
+        'awaiting_approval': False,
+    })
 
 
 @login_required
@@ -414,6 +463,13 @@ def set_password_view(request):
     Enforces password complexity (min 12 chars, uppercase, lowercase, numbers, special chars)
     and marks user setup complete (is_password_set=True).
     """
+    # Security guard: never allow unapproved or inactive staff to set password
+    if not request.user.is_superuser and request.user.role in (User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD):
+        if not request.user.is_active or is_unapproved_staff_user(request.user):
+            logout(request)
+            messages.error(request, "Your staff account is not approved for access.")
+            return redirect('accounts:login')
+
     if request.user.is_password_set and not request.session.get('requires_password_update'):
         return redirect('accounts:dashboard')
 
@@ -515,14 +571,14 @@ def dashboard(request):
         return redirect('accounts:set_password')
 
     user = request.user
-    if user.is_student:
+    if user.is_hod or (user.is_superuser and not StudentProfile.objects.filter(user=user).exists()):
+        return redirect('accounts:hod_dashboard')
+    elif user.is_student:
         return redirect('accounts:student_dashboard')
     elif user.is_mentor:
         return redirect('accounts:mentor_dashboard')
     elif user.is_class_teacher:
         return redirect('accounts:class_teacher_dashboard')
-    elif user.is_hod:
-        return redirect('accounts:hod_dashboard')
     elif user.is_superuser:
         return redirect('admin:index')
 
@@ -563,30 +619,36 @@ def hod_dashboard(request):
 
 @login_required
 def profile_view(request):
-    """View and edit own profile."""
+    """View and edit own profile for Students (delegated) and Staff / Admin."""
     user = request.user
     context = {'user': user}
 
     if user.is_student:
         try:
-            profile = user.student_profile
+            _ = user.student_profile
+            return redirect('students:profile')
         except User.student_profile.RelatedObjectDoesNotExist:
             return render(request, 'accounts/profile.html', context)
 
-        form = StudentProfileForm(
-            request.POST or None,
-            instance=profile,
-        )
-        if request.method == 'POST' and form.is_valid():
+    staff_profile = StaffProfile.objects.select_related('department').filter(user=user).first()
+    is_edit_mode = request.GET.get('edit') == '1'
+    form = StaffMyProfileForm(
+        request.POST or None,
+        request.FILES or None,
+        user=user,
+        staff_profile=staff_profile,
+    )
+    if request.method == 'POST':
+        if form.is_valid():
             form.save()
-            messages.success(request, 'Profile updated successfully.')
+            messages.success(request, 'Your profile details and photograph have been updated successfully.')
             return redirect('accounts:profile')
+        is_edit_mode = True
+        messages.error(request, 'Please correct the errors below before saving.')
 
-        context['profile'] = profile
-        context['form'] = form
-
-    elif hasattr(user, 'staff_profile'):
-        context['profile'] = user.staff_profile
-
+    context['profile'] = staff_profile
+    context['form'] = form
+    context['is_edit_mode'] = is_edit_mode
+    context['active_section'] = 'profile'
     return render(request, 'accounts/profile.html', context)
 

@@ -59,6 +59,14 @@
         <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">Mentors &amp; Class Teachers</small>
     </div>
 
+    <div class="card stat-card" style="border-left: 4px solid #15803d;">
+        <span class="stat-card__label">Staff Approvals</span>
+        <span class="stat-card__value" style="color: #15803d;">{{ pending_staff_requests_count }}</span>
+        <small style="color: var(--color-gray-500); display: block; margin-top: 4px;">
+            <a href="{% url 'staff:hod_staff_requests' %}" style="color: #0f2b4c; font-weight: 600;">Review pending requests &rarr;</a>
+        </small>
+    </div>
+
     <div class="card stat-card" style="border-left: 4px solid {% if low_attendance_count > 0 %}var(--color-danger){% else %}var(--color-success){% endif %};">
         <span class="stat-card__label">Low Attendance (&lt;75%)</span>
         <span class="stat-card__value" style="color: {% if low_attendance_count > 0 %}var(--color-danger){% else %}var(--color-success){% endif %};">

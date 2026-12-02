@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Print Profile Form – {{ profile.roll_number }} – LeaveEase{% endblock %}
+
+{% block body %}
+<div class="print-page-wrapper">
+    <!-- On-screen Toolbar (Hidden during Print) -->
+    <div class="print-toolbar no-print">
+        <a href="{% url 'students:profile' %}" class="btn btn--outline btn--sm">&larr; Back to My Profile</a>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <span style="font-size: 0.85rem; color: #475569;">A4 Portrait &bull; Official Institutional Print Format</span>
+            <button type="button" onclick="window.print()" class="btn btn--primary btn--sm">Print / Save as PDF</button>
+        </div>
+    </div>
+
+    <div class="print-sheet">
+        <!-- Official ASM IBMR MCA Letterhead -->
+        {% include "students/_college_letterhead.html" %}
+
+        <div class="print-form-title" style="margin-bottom: 12px;">
+            <h2>STUDENT MENTOR–MENTEE PROFILE FORM</h2>
+            <p>Master of Computer Applications (MCA) &bull; Academic Year {{ profile.academic_year|default:"1st Year" }} &bull;
+                {% if profile.mca_year == '2026-2028' or profile.mca_year == '2025-2027' %}
+                    {{ profile.mca_year }} Student
+                {% elif profile.batch %}
+                    {{ profile.batch }} Student
+                {% else %}
+                    Batch Not Set
+                {% endif %}
+            </p>
+        </div>
+
+        <!-- Top Student Summary + Passport Photograph Box -->
+        <table class="print-table" style="margin-bottom: 12px;">
+            <tbody>
+                <tr>
+                    <td style="width: 78%; padding: 10px 12px; vertical-align: middle; line-height: 1.65;">
+                        <div style="font-size: 1.05rem; font-weight: 800; color: #0f2b4c; margin-bottom: 4px;">
+                            {{ profile.user.get_full_name|default:profile.user.username }}
+                        </div>
+                        <strong>Roll / PRN Number:</strong> {{ profile.roll_number }} &nbsp;|&nbsp;
+                        <strong>Division:</strong> {{ profile.section }} &nbsp;|&nbsp;
+                        <strong>Department:</strong> {{ profile.department.name }} ({{ profile.department.code }})<br>
+                        <strong>Year / Batch:</strong>
+                        {% if profile.mca_year == '2026-2028' or profile.mca_year == '2025-2027' %}
+                            {{ profile.mca_year }} Student
+                        {% elif profile.batch %}
+                            {{ profile.batch }} Student
+                        {% else %}
+                            -
+                        {% endif %}
+                        &nbsp;|&nbsp;
+                        <strong>Academic Year:</strong> {{ profile.academic_year|default:"-" }} &nbsp;|&nbsp;
+                        <strong>Semester:</strong> {{ profile.semester|default:"-" }}<br>
+                        <strong>Email ID:</strong> {{ profile.user.email|default:"-" }} &nbsp;|&nbsp;
+                        <strong>Mobile Number:</strong> {{ profile.whatsapp_number|default:"-" }}
+                    </td>
+                    <td style="width: 22%; text-align: center; vertical-align: middle; padding: 6px;">
+                        <div class="print-passport-box">
+                            {% if profile.profile_photo %}
+                                <img src="{% url 'students:student_photo' profile.pk %}" alt="Passport Photograph" style="width: 100%; height: 100%; object-fit: cover;">
+                            {% else %}
+                                <span style="font-size: 0.72rem; color: #64748b; text-align: center;">Recent<br>Passport<br>Photo</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section A & B: Personal & Contact Details -->
+        <div class="print-section-heading">Section A &amp; B – Personal &amp; Contact Details</div>
+        <table class="print-table">
+            <tbody>
+                <tr>
+                    <th>Full Name</th>
+                    <td>{{ profile.user.get_full_name|default:profile.user.username }}</td>
+                    <th>Roll / PRN Number</th>
+                    <td>{{ profile.roll_number }}</td>
+                </tr>
+                <tr>
+                    <th>Date of Birth</th>
+                    <td>{% if profile.date_of_birth %}{{ profile.date_of_birth|date:"d M Y" }}{% else %}-{% endif %}</td>
+                    <th>Gender</th>
+                    <td>{% if profile.gender %}{{ profile.get_gender_display }}{% else %}-{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Mobile Number</th>
+                    <td>{{ profile.whatsapp_number|default:"-" }}</td>
+                    <th>Alternate Mobile</th>
+                    <td>{{ profile.alternate_mobile_number|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <th>Institutional Email ID</th>
+                    <td colspan="3">{{ profile.user.email|default:"-" }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section C, D & E: Background, Family & Residence Details -->
+        <div class="print-section-heading">Section C, D &amp; E – Background, Family &amp; Residence Details</div>
+        <table class="print-table">
+            <tbody>
+                <tr>
+                    <th>Blood Group</th>
+                    <td>{{ profile.blood_group|default:"-" }}</td>
+                    <th>Category</th>
+                    <td>{{ profile.category|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <th>Permanent Address</th>
+                    <td colspan="3">{{ profile.permanent_address|default:"-"|linebreaksbr }}</td>
+                </tr>
+                <tr>
+                    <th>Parent / Guardian Name</th>
+                    <td>{{ profile.parent_guardian_name|default:"-" }}</td>
+                    <th>Parent Contact No.</th>
+                    <td>{{ profile.parent_contact_number|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <th>Parent Occupation</th>
+                    <td>{{ profile.parent_occupation|default:"-" }}</td>
+                    <th>Residence Type</th>
+                    <td>{% if profile.residence_type %}{{ profile.get_residence_type_display }}{% else %}-{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Local Guardian</th>
+                    <td colspan="3">{{ profile.local_guardian|default:"-" }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section F: Previous Education -->
+        <div class="print-section-heading">Section F – Previous Education</div>
+        <table class="print-table">
+            <thead>
+                <tr>
+                    <th style="width: 24%;">Qualification</th>
+                    <th style="width: 36%;">Degree / University</th>
+                    <th style="width: 20%;">Percentage / CGPA</th>
+                    <th style="width: 20%;">Passing Year</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>10th Standard</strong></td>
+                    <td>SSC / High School</td>
+                    <td>{% if profile.tenth_percentage != None %}{{ profile.tenth_percentage }}%{% else %}-{% endif %}</td>
+                    <td>{{ profile.tenth_passing_year|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <td><strong>12th Standard</strong></td>
+                    <td>HSC / Higher Secondary</td>
+                    <td>{% if profile.twelfth_percentage != None %}{{ profile.twelfth_percentage }}%{% else %}-{% endif %}</td>
+                    <td>{{ profile.twelfth_passing_year|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Graduation / Previous Degree</strong></td>
+                    <td>{{ profile.previous_degree|default:"-" }}{% if profile.previous_university %} ({{ profile.previous_university }}){% endif %}</td>
+                    <td>{{ profile.previous_percentage_cgpa|default:"-" }}</td>
+                    <td>{{ profile.previous_passing_year|default:"-" }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section G: MCA Academic Information & Faculty Assignment -->
+        <div class="print-section-heading">Section G – MCA Academic Information &amp; Faculty Assignment</div>
+        <table class="print-table">
+            <tbody>
+                <tr>
+                    <th>Academic Year</th>
+                    <td>{{ profile.academic_year|default:"-" }}</td>
+                    <th>Semester</th>
+                    <td>{{ profile.semester|default:"-" }}</td>
+                    <th>Year (Cohort)</th>
+                    <td>
+                        {% if profile.mca_year == '2026-2028' or profile.mca_year == '2025-2027' %}
+                            {{ profile.mca_year }} Student
+                        {% elif profile.batch %}
+                            {{ profile.batch }} Student
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <th>Assigned Mentor</th>
+                    <td colspan="2">{{ profile.mentor.get_full_name|default:"Not Assigned" }}</td>
+                    <th>Assigned Class Teacher</th>
+                    <td colspan="2">{{ profile.class_teacher.get_full_name|default:"Not Assigned" }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section I & J: Skills, Interests & Career Goals -->
+        <div class="print-section-heading">Section I &amp; J – Skills, Interests &amp; Career Goals</div>
+        <table class="print-table">
+            <tbody>
+                <tr>
+                    <th>Programming Languages</th>
+                    <td>
+                        {% if profile.programming_languages %}{{ profile.programming_languages|join:", " }}{% else %}-{% endif %}
+                        {% if profile.programming_languages_other %} ({{ profile.programming_languages_other }}){% endif %}
+                    </td>
+                    <th>Areas of Interest</th>
+                    <td>{% if profile.areas_of_interest %}{{ profile.areas_of_interest|join:", " }}{% else %}-{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Career Aspiration</th>
+                    <td colspan="3">{% if profile.career_aspiration %}{{ profile.get_career_aspiration_display }}{% else %}-{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Certifications / Courses</th>
+                    <td>{{ profile.certifications_courses|default:"-"|linebreaksbr }}</td>
+                    <th>Projects / Internships</th>
+                    <td>{{ profile.projects_internships|default:"-"|linebreaksbr }}</td>
+                </tr>
+                <tr>
+                    <th>Achievements / Awards</th>
+                    <td>{{ profile.achievements_awards|default:"-"|linebreaksbr }}</td>
+                    <th>Hobbies / Co-curricular</th>
+                    <td>{{ profile.hobbies_cocurricular|default:"-"|linebreaksbr }}</td>
+                </tr>
+                <tr>
+                    <th>Short-Term Goals</th>
+                    <td>{{ profile.short_term_goals|default:"-"|linebreaksbr }}</td>
+                    <th>Long-Term Goals</th>
+                    <td>{{ profile.long_term_goals|default:"-"|linebreaksbr }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section K & L: Self-Assessment & Challenges -->
+        <div class="print-section-heading">Section K &amp; L – Self-Assessment (1–5) &amp; Challenges / Support</div>
+        <table class="print-table">
+            <tbody>
+                <tr>
+                    <th>Technical / Programming</th>
+                    <td>{{ profile.rating_technical_skills|default:"-" }} / 5</td>
+                    <th>Communication Skills</th>
+                    <td>{{ profile.rating_communication_skills|default:"-" }} / 5</td>
+                    <th>Problem Solving</th>
+                    <td>{{ profile.rating_problem_solving|default:"-" }} / 5</td>
+                </tr>
+                <tr>
+                    <th>Time Management</th>
+                    <td>{{ profile.rating_time_management|default:"-" }} / 5</td>
+                    <th>Teamwork &amp; Leadership</th>
+                    <td>{{ profile.rating_teamwork_leadership|default:"-" }} / 5</td>
+                    <th>Confidence &amp; Motivation</th>
+                    <td>{{ profile.rating_confidence_motivation|default:"-" }} / 5</td>
+                </tr>
+                <tr>
+                    <th>Areas of Concern</th>
+                    <td colspan="2">{% if profile.areas_of_concern %}{{ profile.areas_of_concern|join:", " }}{% else %}None{% endif %}</td>
+                    <th>Support Needed</th>
+                    <td colspan="2">{% if profile.support_needed %}{{ profile.support_needed|join:", " }}{% else %}None{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Challenges Described</th>
+                    <td colspan="5">{{ profile.challenges_description|default:"-"|linebreaksbr }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Staff-Owned MCA Performance & Mentoring Log -->
+        <div class="print-section-heading">MCA Academic Performance Record (Faculty Use)</div>
+        <table class="print-table">
+            <thead>
+                <tr>
+                    <th>Semester</th>
+                    <th>SGPA</th>
+                    <th>CGPA</th>
+                    <th>Backlogs / ATKT</th>
+                    <th>Attendance %</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if academic_performances %}
+                    {% for perf in academic_performances %}
+                    <tr>
+                        <td>{{ perf.semester }}</td>
+                        <td>{{ perf.sgpa|default:"-" }}</td>
+                        <td>{{ perf.cgpa|default:"-" }}</td>
+                        <td>{{ perf.backlogs_atkt }}</td>
+                        <td>{% if perf.attendance_percentage != None %}{{ perf.attendance_percentage }}%{% else %}-{% endif %}</td>
+                        <td>{{ perf.remarks|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td>Sem I</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                    <tr><td>Sem II</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+
+        <div class="print-section-heading">Mentoring Meeting Log &amp; Observations (Faculty Use)</div>
+        <table class="print-table" style="margin-bottom: 8px;">
+            <thead>
+                <tr>
+                    <th style="width: 15%;">Date</th>
+                    <th style="width: 15%;">Mode (P/O/T)</th>
+                    <th style="width: 38%;">Points / Topics Discussed</th>
+                    <th style="width: 32%;">Action Plan Assigned</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if meeting_logs %}
+                    {% for log in meeting_logs %}
+                    <tr>
+                        <td>{{ log.meeting_date|date:"d M Y" }}</td>
+                        <td>{{ log.get_meeting_mode_display }}</td>
+                        <td>{{ log.topics_discussed|linebreaksbr }}</td>
+                        <td>{{ log.action_plan|default:"-"|linebreaksbr }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td style="height: 24px;">&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                    <tr><td style="height: 24px;">&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+
+        <table class="print-table">
+            <tbody>
+                <tr>
+                    <th>Allotment Date</th>
+                    <td>{% if mentoring_summary and mentoring_summary.allotment_date %}{{ mentoring_summary.allotment_date|date:"d M Y" }}{% else %}-{% endif %}</td>
+                    <th>Overall Progress</th>
+                    <td>{% if mentoring_summary and mentoring_summary.overall_progress %}{{ mentoring_summary.overall_progress }}{% else %}-{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Behaviour / Discipline</th>
+                    <td>{% if mentoring_summary and mentoring_summary.behaviour_discipline %}{{ mentoring_summary.behaviour_discipline }}{% else %}-{% endif %}</td>
+                    <th>Referred To</th>
+                    <td>{% if mentoring_summary and mentoring_summary.referred_to %}{{ mentoring_summary.referred_to }}{% else %}-{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Mentor Remarks</th>
+                    <td colspan="3">{% if mentoring_summary and mentoring_summary.mentor_remarks %}{{ mentoring_summary.mentor_remarks|linebreaksbr }}{% else %}-{% endif %}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Declaration & Official Signatures -->
+        <div class="print-section-heading">Declaration &amp; Signatures</div>
+        <div class="print-declaration-box">
+            <p style="margin: 0 0 14px 0; font-size: 0.82rem; line-height: 1.45;">
+                <strong>Declaration:</strong> I hereby declare that the above information is true and accurate to the best of my knowledge, and I commit to actively participating in mentoring sessions throughout the MCA programme.
+            </p>
+            <table class="print-table" style="margin-bottom: 0;">
+                <tbody>
+                    <tr>
+                        <td style="width: 33.3%; height: 64px; vertical-align: bottom; text-align: center;">
+                            {% if mentoring_summary and mentoring_summary.student_declaration %}
+                                <div style="font-weight: 700; color: #15803d;">{{ mentoring_summary.student_signature_name }}</div>
+                                <small>{{ mentoring_summary.student_signed_at|date:"d M Y" }}</small><br>
+                            {% endif %}
+                            <strong>Mentee Signature &amp; Date</strong>
+                        </td>
+                        <td style="width: 33.3%; height: 64px; vertical-align: bottom; text-align: center;">
+                            {% if mentoring_summary and mentoring_summary.mentor_signature_name %}
+                                <div style="font-weight: 700;">{{ mentoring_summary.mentor_signature_name }}</div>
+                                <small>{{ mentoring_summary.mentor_signed_at|date:"d M Y"|default:"" }}</small><br>
+                            {% endif %}
+                            <strong>Mentor Signature &amp; Date</strong>
+                        </td>
+                        <td style="width: 33.3%; height: 64px; vertical-align: bottom; text-align: center;">
+                            {% if mentoring_summary and mentoring_summary.hod_signature_name %}
+                                <div style="font-weight: 700;">{{ mentoring_summary.hod_signature_name }}</div>
+                                <small>{{ mentoring_summary.hod_signed_at|date:"d M Y"|default:"" }}</small><br>
+                            {% endif %}
+                            <strong>HOD Signature &amp; Date</strong>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

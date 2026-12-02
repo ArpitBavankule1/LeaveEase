@@ -1,38 +1,27 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Register – LeaveEase | ASM Group of Institutes{% endblock %}
+{% block title %}Public Registration – LeaveEase | ASM Institution{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/portal_auth.css' %}">
+{% endblock %}
 
 {% block body %}
-<div class="auth-page">
-    <div class="auth-card">
-        <!-- ASM Official Logo & LeaveEase Branding -->
-        <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
-            <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">
-                <a href="{% url 'core:home' %}" title="LeaveEase Home">
-                    <img src="{% static 'images/asm_logo.png' %}" alt="Audyogik Shikshan Mandal (ASM)" style="max-height: 90px; width: auto; object-fit: contain;">
+<div class="portal-auth-page">
+    <div class="portal-card">
+        <div class="portal-brand">
+            <a href="{% url 'core:home' %}" title="LeaveEase Home">
+                <img src="{% static 'images/asm_logo.png' %}" alt="ASM Institution" class="portal-brand__logo">
+            </a>
+            <div class="portal-brand__org">A Project by ASM Institution</div>
+            <div class="portal-brand__wordmark">
+                <a href="{% url 'core:home' %}" style="text-decoration: none; color: inherit;">
+                    Leave<span>Ease</span>
                 </a>
             </div>
-            <div style="font-size: 0.76rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #0072bc; margin-bottom: 4px;">
-                Audyogik Shikshan Mandal (ASM Group)
-            </div>
-            <h1 class="auth-card__title" style="margin-bottom: 4px; font-size: 1.85rem; letter-spacing: -0.5px;">
-                <a href="{% url 'core:home' %}" style="text-decoration: none;" title="LeaveEase Home">
-                    <span style="color: #0072bc; font-weight: 800;">Leave</span><span style="color: rgb(72, 187, 120); font-weight: 800;">Ease</span>
-                </a>
-            </h1>
-            <p class="auth-card__subtitle" style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-gray-500);">
-                College Leave &amp; Attendance Management System
-            </p>
-        </div>
-
-        <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 12px 14px; margin-bottom: 20px;">
-            <div style="display: flex; gap: 8px; align-items: flex-start;">
-                <span style="font-size: 1.1rem; color: #16a34a;">&#128274;</span>
-                <p style="margin: 0; font-size: 0.82rem; color: #166534; line-height: 1.45;">
-                    <strong>Secure Email OTP Verification:</strong> Enter your official college email. A 6-digit verification code will be dispatched to your inbox via Brevo.
-                </p>
-            </div>
+            <p class="portal-brand__system">College Leave Application Management System</p>
+            <h1 class="portal-page-title">Public Account Registration</h1>
         </div>
 
         {% if messages %}
@@ -43,50 +32,35 @@
         </ul>
         {% endif %}
 
-        {% if form.non_field_errors %}
-        <ul class="non-field-errors">
-            {% for error in form.non_field_errors %}
-            <li>{{ error }}</li>
-            {% endfor %}
-        </ul>
-        {% endif %}
-
-        <form method="post" action="{% url 'accounts:register' %}">
-            {% csrf_token %}
-
-            <div class="form-group" style="margin-bottom: 20px;">
-                <label for="id_email" style="font-weight: 600; font-size: 0.9rem; color: var(--color-gray-800); display: block; margin-bottom: 6px;">
-                    College Email Address
-                </label>
-                {{ form.email }}
-                {% if form.email.errors %}
-                <ul class="errorlist" style="margin-top: 6px;">
-                    {% for error in form.email.errors %}<li>{{ error }}</li>{% endfor %}
-                </ul>
-                {% endif %}
-                <span style="font-size: 0.78rem; color: var(--color-gray-500); display: block; margin-top: 4px;">
-                    Use your authorized institutional address (e.g. <code>name@asmedu.org</code>).
-                </span>
-            </div>
-
-            <button type="submit" class="btn btn--primary btn--block" style="padding: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer;">
-                Create Account &rarr;
-            </button>
-        </form>
-
-        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid var(--color-gray-200); padding-top: 16px; text-align: center;">
-            <p style="font-size: 0.88rem; color: var(--color-gray-700); margin-bottom: 10px;">
-                Already have an account?
-            </p>
-            <a href="{% url 'accounts:login' %}" class="btn btn--outline btn--block" style="display: block; text-align: center; padding: 10px; font-size: 0.88rem; font-weight: 600; text-decoration: none;">
-                Sign In to LeaveEase
-            </a>
-
-            <div style="margin-top: 16px; border-top: 1px dashed var(--color-gray-200); padding-top: 12px; text-align: center;">
-                <a href="{% url 'core:home' %}" class="auth-home-footer-link" title="Return to LeaveEase Home Page">
-                    <span>&#8592;</span> <span>&#127968;</span> Return to Home Page
+        <div class="portal-grid-2">
+            <div class="portal-section" style="border-top: 4px solid #0f2b4c; margin-bottom: 0;">
+                <h2 class="portal-section__title" style="border-bottom: none; margin-bottom: 8px;">Student Portal</h2>
+                <p style="font-size: 0.88rem; color: #475569; margin-bottom: 18px;">
+                    Register as an enrolled ASM Institution student to access the student leave management portal.
+                </p>
+                <a href="{% url 'accounts:register_student' %}" class="portal-btn-navy portal-btn-block">
+                    Create Your Student Account &rarr;
                 </a>
             </div>
+
+            <div class="portal-section" style="border-top: 4px solid #15803d; margin-bottom: 0;">
+                <h2 class="portal-section__title" style="border-bottom: none; margin-bottom: 8px; color: #15803d;">Staff / Faculty Portal</h2>
+                <p style="font-size: 0.88rem; color: #475569; margin-bottom: 18px;">
+                    Submit your Mentor, Class Teacher, or HOD registration request. Dashboard access is granted after email OTP verification and administrator approval.
+                </p>
+                <a href="{% url 'accounts:register_staff' %}" class="portal-btn-green portal-btn-block">
+                    Create Your Staff Account &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="auth-card__footer" style="margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+            <p style="margin-bottom: 10px; font-size: 0.9rem; color: #334155;">
+                Already registered? <a href="{% url 'accounts:login' %}" style="color: #0f2b4c; font-weight: 700;">Sign In to LeaveEase</a>
+            </p>
+            <a href="{% url 'core:home' %}" class="auth-home-footer-link" style="color: #0f2b4c;">
+                &#8592; Return to Home Page
+            </a>
         </div>
     </div>
 </div>

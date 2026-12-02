@@ -11,17 +11,21 @@ Security rules:
 """
 
 from django.contrib import messages
+from django.contrib.auth import logout
 from django.shortcuts import redirect
-from django.urls import reverse
+
+from .models import is_unapproved_staff_user
 
 
 class MandatoryPasswordUpdateMiddleware:
     """
     Middleware that intercepts requests from authenticated users who have not yet
-    configured their permanent password, redirecting them to the Update Password page.
+    configured their permanent password, redirecting them to the Set Password page.
+    Also blocks unapproved staff accounts from accessing protected views.
     """
 
     ALLOWED_PATH_PREFIXES = (
+        '/accounts/set-password/',
         '/accounts/update-password/',
         '/accounts/logout/',
         '/static/',
@@ -33,19 +37,36 @@ class MandatoryPasswordUpdateMiddleware:
 
     def __call__(self, request):
         if request.user.is_authenticated:
+            current_path = request.path
+
+            # Block deactivated or deleted users immediately (including students deactivated mid-session)
+            if getattr(request.user, 'is_deleted', False) or (
+                not request.user.is_active
+                and getattr(request.user, 'is_password_set', True)
+            ):
+                logout(request)
+                messages.error(request, "Your account is inactive or removed. Please contact the administrator.")
+                return redirect('accounts:login')
+
+            # Block staff accounts whose registration is not approved or inactive
+            if not request.user.is_superuser and request.user.role in ('MENTOR', 'CLASS_TEACHER', 'HOD'):
+                if not request.user.is_active or is_unapproved_staff_user(request.user):
+                    logout(request)
+                    messages.error(request, "Your staff account is not approved for access.")
+                    return redirect('accounts:login')
+
             requires_pw_change = (
                 request.session.get('requires_password_update', False)
                 or not getattr(request.user, 'is_password_set', True)
             )
 
             if requires_pw_change:
-                current_path = request.path
-                # Allow access only to update-password, logout, and static assets
+                # Allow access only to set-password / update-password, logout, and static assets
                 if not any(current_path.startswith(prefix) for prefix in self.ALLOWED_PATH_PREFIXES):
                     messages.warning(
                         request,
                         "You must set a permanent password before accessing your account dashboard.",
                     )
-                    return redirect('accounts:update_password')
+                    return redirect('accounts:set_password')
 
         return self.get_response(request)
