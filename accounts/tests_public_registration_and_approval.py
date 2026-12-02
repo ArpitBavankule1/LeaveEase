@@ -792,3 +792,55 @@ class PublicRegistrationAndApprovalTestSuite(TestCase):
         self.assertIn(reverse("staff:hod_overview"), login_resp.request["PATH_INFO"])
         self.assertEqual(self.client.get(reverse("staff:hod_staff_requests")).status_code, 200)
         self.assertTrue(su.is_superuser)
+
+    @patch("accounts.services.brevo_email.urllib.request.urlopen")
+    def test_27_staff_dual_role_mentor_and_class_teacher_registration_and_approval(self, mock_urlopen):
+        """Staff holding both roles can select Mentor & Class Teacher and receive dual access."""
+        self._mock_brevo_success(mock_urlopen)
+
+        # Registration form displays the combined Mentor & Class Teacher option
+        reg_get = self.client.get(reverse("accounts:register_staff"))
+        self.assertEqual(reg_get.status_code, 200)
+        self.assertContains(reg_get, "Mentor &amp; Class Teacher")
+
+        # Submit staff registration with MENTOR_CLASS_TEACHER
+        reg_post = self.client.post(
+            reverse("accounts:register_staff"),
+            {
+                "staff_member": "vijaya_jadhav",
+                "employee_id": "ASM-DUAL-01",
+                "requested_role": StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER,
+                "department": self.dept.id,
+                "terms_accepted": "on",
+            },
+        )
+        self.assertEqual(reg_post.status_code, 302)
+        req = StaffRegistrationRequest.objects.get(employee_id="ASM-DUAL-01")
+        req.email_verified = True
+        req.status = StaffRegistrationRequest.Status.PENDING_ADMIN_APPROVAL
+        req.save(update_fields=["email_verified", "status"])
+
+        # HOD approves with MENTOR_CLASS_TEACHER -> creates CLASS_TEACHER user with dual designation & access
+        self.client.force_login(self.hod_user)
+        approve_resp = self.client.post(
+            reverse("staff:hod_review_staff_request", args=[req.pk]),
+            {
+                "action": "APPROVE",
+                "assigned_role": StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER,
+                "admin_remarks": "Dual responsibility approved",
+            },
+            follow=True,
+        )
+        self.assertEqual(approve_resp.status_code, 200)
+
+        dual_user = User.objects.get(email="vijayajadhav@asmedu.org")
+        self.assertEqual(dual_user.role, User.Role.CLASS_TEACHER)
+        self.assertIn("Mentor & Class Teacher", dual_user.staff_profile.designation)
+
+        # Once password is set, user can access BOTH Class Teacher & Mentor dashboards
+        dual_user.set_password("DualPass@2026!")
+        dual_user.is_password_set = True
+        dual_user.save()
+        self.client.force_login(dual_user)
+        self.assertEqual(self.client.get(reverse("staff:teacher_overview")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("staff:mentor_overview")).status_code, 200)

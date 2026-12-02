@@ -818,9 +818,11 @@ class PublicStaffRegistrationForm(forms.Form):
             ('', '- Select Requested Role -'),
             (User.Role.MENTOR, 'Mentor'),
             (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            (StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER, 'Mentor & Class Teacher'),
             (User.Role.HOD, 'HOD'),
         ],
         required=True,
+        help_text='Select "Mentor & Class Teacher" if you hold both roles.',
     )
     department = forms.ModelChoiceField(
         queryset=Department.objects.all(),
@@ -998,6 +1000,7 @@ class StaffApprovalActionForm(forms.Form):
         choices=[
             (User.Role.MENTOR, 'Mentor'),
             (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            (StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER, 'Mentor & Class Teacher'),
             (User.Role.HOD, 'HOD'),
         ],
         required=False,
@@ -1061,6 +1064,7 @@ class AdminStaffCreationForm(forms.Form):
         choices=[
             (User.Role.MENTOR, 'Mentor (Stage 1 Approval)'),
             (User.Role.CLASS_TEACHER, 'Class Teacher (Stage 2 Approval)'),
+            (StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER, 'Mentor & Class Teacher (Dual Role - Stage 1 & 2)'),
             (User.Role.HOD, 'Head of Department (HOD - Stage 3 Final Approval)'),
         ],
         required=True,
@@ -1123,7 +1127,9 @@ class AdminStaffCreationForm(forms.Form):
         email = cd['email']
         username = generate_unique_username(email)
 
-        role = cd['role']
+        selected_role = cd['role']
+        is_dual_role = selected_role == StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER
+        role = User.Role.CLASS_TEACHER if is_dual_role else selected_role
         is_staff_user = True if role == User.Role.HOD else False
 
         with transaction.atomic():
@@ -1143,7 +1149,8 @@ class AdminStaffCreationForm(forms.Form):
 
             designation = cd.get('designation') or (
                 'Professor & HOD' if role == User.Role.HOD else
-                ('Assistant Professor & Class Teacher' if role == User.Role.CLASS_TEACHER else 'Assistant Professor & Mentor')
+                ('Assistant Professor (Mentor & Class Teacher)' if is_dual_role else
+                 ('Assistant Professor & Class Teacher' if role == User.Role.CLASS_TEACHER else 'Assistant Professor & Mentor'))
             )
 
             StaffProfile.objects.create(

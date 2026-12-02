@@ -1522,6 +1522,7 @@ def hod_staff_requests(request):
         'role_choices': [
             (User.Role.MENTOR, 'Mentor'),
             (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            (StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER, 'Mentor & Class Teacher'),
             (User.Role.HOD, 'HOD'),
         ],
         'page_heading': 'Staff Registration Approvals',
@@ -1578,9 +1579,18 @@ def hod_review_staff_request(request, pk):
             return redirect('staff:hod_staff_requests')
 
         if action == 'APPROVE':
-            if assigned_role not in (User.Role.MENTOR, User.Role.CLASS_TEACHER, User.Role.HOD):
+            allowed_approval_roles = (
+                User.Role.MENTOR,
+                User.Role.CLASS_TEACHER,
+                StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER,
+                User.Role.HOD,
+            )
+            if assigned_role not in allowed_approval_roles:
                 messages.error(request, "Invalid authorized staff role selected.")
                 return redirect('staff:hod_staff_requests')
+
+            is_dual_role = assigned_role == StaffRegistrationRequest.RequestedRole.MENTOR_CLASS_TEACHER
+            effective_user_role = User.Role.CLASS_TEACHER if is_dual_role else assigned_role
 
             # Prevent duplicate User or StaffProfile records
             existing_user = User.objects.filter(email__iexact=staff_req.official_email).first()
@@ -1595,7 +1605,7 @@ def hod_review_staff_request(request, pk):
                 return redirect('staff:hod_staff_requests')
 
             first_name, last_name = split_full_name(staff_req.full_name)
-            is_staff_flag = assigned_role == User.Role.HOD
+            is_staff_flag = effective_user_role == User.Role.HOD
 
             if existing_user is None:
                 username = generate_unique_username(staff_req.official_email)
@@ -1604,7 +1614,7 @@ def hod_review_staff_request(request, pk):
                     email=staff_req.official_email,
                     first_name=first_name,
                     last_name=last_name,
-                    role=assigned_role,
+                    role=effective_user_role,
                     is_active=True,
                     is_password_set=False,
                     is_staff=is_staff_flag,
@@ -1616,15 +1626,16 @@ def hod_review_staff_request(request, pk):
                 approval_user = existing_user
                 approval_user.first_name = first_name
                 approval_user.last_name = last_name
-                approval_user.role = assigned_role
+                approval_user.role = effective_user_role
                 approval_user.is_active = True
                 approval_user.is_staff = is_staff_flag
                 approval_user.save()
 
             designation_label = (
-                'Professor & HOD' if assigned_role == User.Role.HOD
-                else ('Assistant Professor & Class Teacher' if assigned_role == User.Role.CLASS_TEACHER
-                      else 'Assistant Professor & Mentor')
+                'Professor & HOD' if effective_user_role == User.Role.HOD
+                else ('Assistant Professor (Mentor & Class Teacher)' if is_dual_role
+                      else ('Assistant Professor & Class Teacher' if effective_user_role == User.Role.CLASS_TEACHER
+                            else 'Assistant Professor & Mentor'))
             )
 
             profile, created = StaffProfile.objects.get_or_create(

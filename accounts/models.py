@@ -206,13 +206,14 @@ class StaffRegistrationRequest(models.Model):
     class RequestedRole(models.TextChoices):
         MENTOR = 'MENTOR', 'Mentor'
         CLASS_TEACHER = 'CLASS_TEACHER', 'Class Teacher'
+        MENTOR_CLASS_TEACHER = 'MENTOR_CLASS_TEACHER', 'Mentor & Class Teacher'
         HOD = 'HOD', 'HOD'
 
     full_name = models.CharField(max_length=150)
     official_email = models.EmailField(max_length=254, db_index=True)
     employee_id = models.CharField(max_length=30, db_index=True)
     requested_role = models.CharField(
-        max_length=20,
+        max_length=30,
         choices=RequestedRole.choices,
         help_text='Role requested by the applicant on the public form (never auto-granted).',
     )

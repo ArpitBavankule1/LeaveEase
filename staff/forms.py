@@ -443,6 +443,7 @@ class AdminStaffEditForm(forms.Form):
         choices=[
             (User.Role.MENTOR, 'Mentor'),
             (User.Role.CLASS_TEACHER, 'Class Teacher'),
+            ('MENTOR_CLASS_TEACHER', 'Mentor & Class Teacher'),
             (User.Role.HOD, 'HOD'),
         ],
         label='Assigned Role',
@@ -517,11 +518,15 @@ class AdminStaffEditForm(forms.Form):
 
     @transaction.atomic
     def save(self):
+        selected_role = self.cleaned_data['role']
+        is_dual = selected_role == 'MENTOR_CLASS_TEACHER'
+        effective_role = User.Role.CLASS_TEACHER if is_dual else selected_role
+
         first_name, last_name = split_full_name(self.cleaned_data['full_name'])
         self.staff_user.first_name = first_name
         self.staff_user.last_name = last_name
         self.staff_user.email = self.cleaned_data['email']
-        self.staff_user.role = self.cleaned_data['role']
+        self.staff_user.role = effective_role
         self.staff_user.save(update_fields=['first_name', 'last_name', 'email', 'role'])
 
         if self.staff_profile is None:
@@ -529,7 +534,10 @@ class AdminStaffEditForm(forms.Form):
 
         self.staff_profile.staff_id = self.cleaned_data['staff_id']
         self.staff_profile.department = self.cleaned_data['department']
-        self.staff_profile.designation = (self.cleaned_data.get('designation') or '').strip()
+        desig = (self.cleaned_data.get('designation') or '').strip()
+        if is_dual and not desig:
+            desig = 'Assistant Professor (Mentor & Class Teacher)'
+        self.staff_profile.designation = desig
         self.staff_profile.mobile_number = self.cleaned_data.get('mobile_number') or ''
         self.staff_profile.assigned_division = (self.cleaned_data.get('assigned_division') or '').strip()
         self.staff_profile.assigned_batch = (self.cleaned_data.get('assigned_batch') or '').strip()
